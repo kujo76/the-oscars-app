@@ -147,3 +147,16 @@ test('among exact matches, prefers the release year nearest the hint', () => {
   );
   assert.equal(ranked[0].result.tmdb_id, 3);
 });
+
+test('typos rank as close matches, not exact or none', () => {
+  const r = (title: string, release_year: number, tmdb_id: number) => ({ title, release_year, tmdb_id });
+  const nv = rankResults(
+    [{ variant: { text: 'Novella Vague', kind: 'full' }, variantIndex: 0, results: [r('Nouvelle Vague', 2025, 1), r('Nouvelle Vague', 1990, 2)] }],
+    2025,
+  );
+  assert.deepEqual([nv[0].result.tmdb_id, nv[0].confidence], [1, 'close']);
+  const cuckoo = rankResults([
+    { variant: { text: "One Floo over the Cuckoo's Nest", kind: 'full' }, variantIndex: 0, results: [r("One Flew Over the Cuckoo's Nest", 1975, 3)] },
+  ]);
+  assert.equal(cuckoo[0].confidence, 'close');
+});

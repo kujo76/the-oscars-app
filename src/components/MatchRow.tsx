@@ -106,7 +106,9 @@ export function MatchRow({
               onPress={() => {
                 onChoose(m);
                 setOpen(false);
-                setQuery('');
+                // Reopening "more options" then shows namesakes of the chosen film, not the old spelling.
+                setQuery(m.title);
+                setDebounced(m.title);
               }}
               style={({ pressed }) => [styles.row, { paddingVertical: 4, opacity: pressed ? 0.6 : 1 }]}
             >
