@@ -43,6 +43,8 @@ export type Contest = {
   ends_at: string | null;
   status: 'draft' | 'active' | 'closed';
   created_by: string;
+  /** Points for a movie with no nominations in this contest's categories. */
+  extra_points: number;
 };
 
 export type Category = { id: string; contest_id: string; name: string; weight: number; sort_order: number };
@@ -51,7 +53,8 @@ export type ContestMovie = {
   contest_movie_id: string;
   contest_id: string;
   movie_id: string;
-  flat_points: number;
+  /** Per-movie override of the contest's extra_points; null = use the contest value. */
+  flat_points: number | null;
   nomination_count: number;
   points: number;
   movie: Movie;

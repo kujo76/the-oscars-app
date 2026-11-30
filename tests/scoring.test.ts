@@ -57,7 +57,8 @@ before(async () => {
       const movie = await tx.query<{ upsert_movie: string }>(`select upsert_movie($1, $2, 2023, null, null)`, [i + 1, m.title]);
       const cm = await tx.query<{ id: string }>(
         `insert into contest_movies (contest_id, movie_id, flat_points) values ($1, $2, $3) returning id`,
-        [contestId, movie.rows[0].upsert_movie, m.flat_points],
+          // Extras rely on the contest's extra_points (0.5) rather than a per-movie override.
+        [contestId, movie.rows[0].upsert_movie, m.flat_points === 0.5 || !m.flat_points ? null : m.flat_points],
       );
       for (const n of m.nominations) {
         for (let k = 0; k < n.count; k++) {
@@ -96,6 +97,27 @@ test('movie points match the Point System sheet', async () => {
   for (const m of fixture.movies) assert.equal(got.get(m.title), m.expected_points, m.title);
   assert.equal(got.get('Oppenheimer'), 23);
   assert.equal([...got.values()].reduce((a, b) => a + b, 0), 230.5);
+});
+
+test('nominations replace extra points instead of adding to them', async () => {
+  // Barbie as a precursor-show "extra" (flat 0.5) that then got Oscar nominations.
+  await db.query(
+    `update contest_movies set flat_points = 0.5 where contest_id = $1 and movie_id = (select id from movies where title = 'Barbie')`,
+    [contestId],
+  );
+  const { rows } = await db.query<{ points: string }>(
+    `select p.points from contest_movie_points p join movies m on m.id = p.movie_id where p.contest_id = $1 and m.title = 'Barbie'`,
+    [contestId],
+  );
+  assert.equal(Number(rows[0].points), 14);
+  // Changing the contest-wide extra value moves every un-nominated movie without an override.
+  await db.query(`update contests set extra_points = 1 where id = $1`, [contestId]);
+  const extra = await db.query<{ points: string }>(
+    `select p.points from contest_movie_points p join movies m on m.id = p.movie_id where p.contest_id = $1 and m.title = 'Saltburn'`,
+    [contestId],
+  );
+  assert.equal(Number(extra.rows[0].points), 1);
+  await db.query(`update contests set extra_points = 0.5 where id = $1`, [contestId]);
 });
 
 test('leaderboard reproduces contestant movie points and ranks', { skip: !contestants.length && 'private/oscars-2024-contestants.json not present' }, async () => {

@@ -80,7 +80,7 @@ for (const m of fixture.movies) {
     ? check(await db.from('movies').upsert(row, { onConflict: 'tmdb_id' }).select('id').single(), `movie ${m.title}`)
     : check(await db.from('movies').insert(row).select('id').single(), `movie ${m.title}`);
   const cm = check(
-    await db.from('contest_movies').insert({ contest_id: contest.id, movie_id: movie.id, flat_points: m.flat_points }).select('id').single(),
+    await db.from('contest_movies').insert({ contest_id: contest.id, movie_id: movie.id, flat_points: null }).select('id').single(),
     `contest movie ${m.title}`,
   );
   const noms = m.nominations.flatMap((n) => Array.from({ length: n.count }, () => ({ category_id: catId.get(n.category), contest_movie_id: cm.id })));

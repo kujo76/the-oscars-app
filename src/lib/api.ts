@@ -187,7 +187,10 @@ export function useGroupContests(groupId: string) {
 export function useContest(contestId: string) {
   return useQuery({
     queryKey: ['contest', contestId],
-    queryFn: async () => unwrap(await supabase.from('contests').select('*').eq('id', contestId).single()) as Contest,
+    queryFn: async () => {
+      const c = unwrap(await supabase.from('contests').select('*').eq('id', contestId).single()) as Contest;
+      return { ...c, extra_points: Number(c.extra_points) };
+    },
   });
 }
 
@@ -235,7 +238,7 @@ export function useContestMovies(contestId: string) {
       return points
         .map((p) => ({
           ...p,
-          flat_points: Number(p.flat_points),
+          flat_points: p.flat_points == null ? null : Number(p.flat_points),
           points: Number(p.points),
           movie: byId.get(p.movie_id)!,
         }))
@@ -308,11 +311,24 @@ export function useAddMovieToContest(contestId: string) {
 export function useUpdateContestMovie(contestId: string) {
   const invalidate = useInvalidateContest(contestId);
   return useMutation({
-    mutationFn: async (input: { contestMovieId: string; flatPoints: number }) =>
+    mutationFn: async (input: { contestMovieId: string; flatPoints: number | null }) =>
       unwrap(
         await supabase.from('contest_movies').update({ flat_points: input.flatPoints }).eq('id', input.contestMovieId),
       ),
     onSuccess: invalidate,
+  });
+}
+
+export function useUpdateContest(contestId: string) {
+  const qc = useQueryClient();
+  const invalidate = useInvalidateContest(contestId);
+  return useMutation({
+    mutationFn: async (patch: Partial<Pick<Contest, 'name' | 'description' | 'extra_points' | 'status'>>) =>
+      unwrap(await supabase.from('contests').update(patch).eq('id', contestId)),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['contest', contestId] });
+      invalidate();
+    },
   });
 }
 

@@ -31,6 +31,7 @@ import {
   useRemoveContestMovie,
   useSaveCategory,
   useTmdbSearch,
+  useUpdateContest,
   useUpdateContestMovie,
 } from '@/lib/api';
 import { formatPoints } from '@/lib/format';
@@ -114,13 +115,11 @@ function MoviesTab({ contest }: { contest: Contest }) {
       ) : null}
 
       <Heading>In this contest ({movies.data?.length ?? 0})</Heading>
-      <Body muted>
-        Points come from each movie's category nominations. Use "flat points" for movies that count without a nomination.
-      </Body>
+      <ExtraPointsSetting contest={contest} />
       {movies.isLoading ? <Loading /> : null}
       {movies.data?.length === 0 ? <Empty>Search above to add movies.</Empty> : null}
       {movies.data?.map((m) => (
-        <ContestMovieRow key={m.contest_movie_id} movie={m} contestId={contest.id} onRemove={() => setToRemove(m)} />
+        <ContestMovieRow key={m.contest_movie_id} movie={m} contest={contest} onRemove={() => setToRemove(m)} />
       ))}
 
       <ConfirmDialog
@@ -146,12 +145,19 @@ function MoviesTab({ contest }: { contest: Contest }) {
   );
 }
 
-function ContestMovieRow({ movie, contestId, onRemove }: { movie: ContestMovie; contestId: string; onRemove: () => void }) {
-  const update = useUpdateContestMovie(contestId);
-  const [flat, setFlat] = useState(String(movie.flat_points));
-  useEffect(() => setFlat(String(movie.flat_points)), [movie.flat_points]);
-  const parsed = Number(flat);
-  const dirty = flat.trim() !== '' && !Number.isNaN(parsed) && parsed !== movie.flat_points;
+function ContestMovieRow({ movie, contest, onRemove }: { movie: ContestMovie; contest: Contest; onRemove: () => void }) {
+  const update = useUpdateContestMovie(contest.id);
+  const asText = (v: number | null) => (v == null ? '' : String(v));
+  const [flat, setFlat] = useState(asText(movie.flat_points));
+  useEffect(() => setFlat(asText(movie.flat_points)), [movie.flat_points]);
+  const nominated = movie.nomination_count > 0;
+
+  // Blank = use the contest's extra points; a number overrides it for this movie.
+  const commit = () => {
+    const next = flat.trim() === '' ? null : Number(flat);
+    if (next !== null && Number.isNaN(next)) return setFlat(asText(movie.flat_points));
+    if (next !== movie.flat_points) update.mutate({ contestMovieId: movie.contest_movie_id, flatPoints: next });
+  };
 
   return (
     <Card style={{ padding: 10 }}>
@@ -160,19 +166,54 @@ function ContestMovieRow({ movie, contestId, onRemove }: { movie: ContestMovie; 
         <View style={{ flex: 1 }}>
           <Body style={{ fontWeight: '600' }}>{movie.movie.title}</Body>
           <Body muted style={{ fontSize: 13 }}>
-            {formatPoints(movie.points)} pts · {movie.nomination_count} nominations
+            {formatPoints(movie.points)} pts ·{' '}
+            {nominated
+              ? `${movie.nomination_count} nomination${movie.nomination_count === 1 ? '' : 's'}`
+              : movie.flat_points == null
+                ? 'extra'
+                : 'extra (custom)'}
+          </Body>
+        </View>
+        {!nominated ? (
+          <View style={{ width: 72 }}>
+            <Field
+              value={flat}
+              onChangeText={setFlat}
+              placeholder={formatPoints(contest.extra_points)}
+              keyboardType="decimal-pad"
+              accessibilityLabel="Points for this movie if not nominated"
+              onBlur={commit}
+              onSubmitEditing={commit}
+            />
+          </View>
+        ) : null}
+        <Button small variant="ghost" title="✕" onPress={onRemove} />
+      </View>
+      <ErrorText error={update.error} />
+    </Card>
+  );
+}
+
+function ExtraPointsSetting({ contest }: { contest: Contest }) {
+  const update = useUpdateContest(contest.id);
+  const [value, setValue] = useState(String(contest.extra_points));
+  useEffect(() => setValue(String(contest.extra_points)), [contest.extra_points]);
+  const parsed = Number(value);
+  const dirty = value.trim() !== '' && !Number.isNaN(parsed) && parsed !== contest.extra_points;
+  return (
+    <Card>
+      <View style={[styles.row, { alignItems: 'flex-end' }]}>
+        <View style={{ flex: 1 }}>
+          <Body style={{ fontWeight: '600' }}>Points for movies without nominations</Body>
+          <Body muted style={{ fontSize: 13 }}>
+            Every movie in the contest earns this until it's nominated in one of your categories; then its nomination points
+            replace it.
           </Body>
         </View>
         <View style={{ width: 72 }}>
-          <Field
-            value={flat}
-            onChangeText={setFlat}
-            keyboardType="decimal-pad"
-            accessibilityLabel="Flat points"
-            onBlur={() => dirty && update.mutate({ contestMovieId: movie.contest_movie_id, flatPoints: parsed })}
-          />
+          <Field value={value} onChangeText={setValue} keyboardType="decimal-pad" accessibilityLabel="Extra points" />
         </View>
-        <Button small variant="ghost" title="✕" onPress={onRemove} />
+        {dirty ? <Button small title="Save" loading={update.isPending} onPress={() => update.mutate({ extra_points: parsed })} /> : null}
       </View>
       <ErrorText error={update.error} />
     </Card>
