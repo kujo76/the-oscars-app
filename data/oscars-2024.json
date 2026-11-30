@@ -1,0 +1,1041 @@
+{
+  "categories": [
+    {
+      "name": "Best Picture",
+      "weight": 4.0
+    },
+    {
+      "name": "Lead Actor",
+      "weight": 3.0
+    },
+    {
+      "name": "Lead Actress",
+      "weight": 3.0
+    },
+    {
+      "name": "Best Director",
+      "weight": 3.0
+    },
+    {
+      "name": "Animated Feature",
+      "weight": 3.0
+    },
+    {
+      "name": "Documentary Feature",
+      "weight": 3.0
+    },
+    {
+      "name": "International Feature Film",
+      "weight": 3.0
+    },
+    {
+      "name": "Supporting Actor",
+      "weight": 2.0
+    },
+    {
+      "name": "Supporting Actress",
+      "weight": 2.0
+    },
+    {
+      "name": "Adapted Screenplay",
+      "weight": 2.0
+    },
+    {
+      "name": "Original Screenplay",
+      "weight": 2.0
+    },
+    {
+      "name": "Cinematography",
+      "weight": 1.0
+    },
+    {
+      "name": "Film Editing",
+      "weight": 1.0
+    },
+    {
+      "name": "Sound",
+      "weight": 1.0
+    },
+    {
+      "name": "Production Design",
+      "weight": 1.0
+    },
+    {
+      "name": "Original Score",
+      "weight": 1.0
+    },
+    {
+      "name": "Original Song",
+      "weight": 1.0
+    },
+    {
+      "name": "Costume Design",
+      "weight": 1.0
+    },
+    {
+      "name": "Visual Effects",
+      "weight": 1.0
+    },
+    {
+      "name": "Makeup and Hairstyling",
+      "weight": 1.0
+    },
+    {
+      "name": "Animated Short",
+      "weight": 0.5
+    },
+    {
+      "name": "Documentary Short",
+      "weight": 0.5
+    },
+    {
+      "name": "Live Action Short",
+      "weight": 0.5
+    }
+  ],
+  "movies": [
+    {
+      "title": "20 Days in Mariupol",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Documentary Feature",
+          "count": 1
+        }
+      ],
+      "expected_points": 3.0
+    },
+    {
+      "title": "American Fiction",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Best Picture",
+          "count": 1
+        },
+        {
+          "category": "Lead Actor",
+          "count": 1
+        },
+        {
+          "category": "Supporting Actor",
+          "count": 1
+        },
+        {
+          "category": "Adapted Screenplay",
+          "count": 1
+        },
+        {
+          "category": "Original Score",
+          "count": 1
+        }
+      ],
+      "expected_points": 12.0
+    },
+    {
+      "title": "American Symphony",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Original Song",
+          "count": 1
+        }
+      ],
+      "expected_points": 1.0
+    },
+    {
+      "title": "Anatomy of a Fall",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Best Picture",
+          "count": 1
+        },
+        {
+          "category": "Lead Actress",
+          "count": 1
+        },
+        {
+          "category": "Best Director",
+          "count": 1
+        },
+        {
+          "category": "Original Screenplay",
+          "count": 1
+        },
+        {
+          "category": "Film Editing",
+          "count": 1
+        }
+      ],
+      "expected_points": 13.0
+    },
+    {
+      "title": "Barbie",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Best Picture",
+          "count": 1
+        },
+        {
+          "category": "Supporting Actor",
+          "count": 1
+        },
+        {
+          "category": "Supporting Actress",
+          "count": 1
+        },
+        {
+          "category": "Adapted Screenplay",
+          "count": 1
+        },
+        {
+          "category": "Production Design",
+          "count": 1
+        },
+        {
+          "category": "Original Song",
+          "count": 2
+        },
+        {
+          "category": "Costume Design",
+          "count": 1
+        }
+      ],
+      "expected_points": 14.0
+    },
+    {
+      "title": "Bobi Wine: The People's President",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Documentary Feature",
+          "count": 1
+        }
+      ],
+      "expected_points": 3.0
+    },
+    {
+      "title": "El Conde",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Cinematography",
+          "count": 1
+        }
+      ],
+      "expected_points": 1.0
+    },
+    {
+      "title": "Elemental",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Animated Feature",
+          "count": 1
+        }
+      ],
+      "expected_points": 3.0
+    },
+    {
+      "title": "Flamin' Hot",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Original Song",
+          "count": 1
+        }
+      ],
+      "expected_points": 1.0
+    },
+    {
+      "title": "Four Daughters",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Documentary Feature",
+          "count": 1
+        }
+      ],
+      "expected_points": 3.0
+    },
+    {
+      "title": "Godzilla Minus One",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Visual Effects",
+          "count": 1
+        }
+      ],
+      "expected_points": 1.0
+    },
+    {
+      "title": "Golda",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Makeup and Hairstyling",
+          "count": 1
+        }
+      ],
+      "expected_points": 1.0
+    },
+    {
+      "title": "Guardians of the Galaxy Vol. 3",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Visual Effects",
+          "count": 1
+        }
+      ],
+      "expected_points": 1.0
+    },
+    {
+      "title": "Indiana Jones and the Dial of Destiny",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Original Score",
+          "count": 1
+        }
+      ],
+      "expected_points": 1.0
+    },
+    {
+      "title": "Invincible",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Live Action Short",
+          "count": 1
+        }
+      ],
+      "expected_points": 0.5
+    },
+    {
+      "title": "Io Capitano",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "International Feature Film",
+          "count": 1
+        }
+      ],
+      "expected_points": 3.0
+    },
+    {
+      "title": "Island in Between",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Documentary Short",
+          "count": 1
+        }
+      ],
+      "expected_points": 0.5
+    },
+    {
+      "title": "Killers of the Flower Moon",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Best Picture",
+          "count": 1
+        },
+        {
+          "category": "Lead Actress",
+          "count": 1
+        },
+        {
+          "category": "Supporting Actor",
+          "count": 1
+        },
+        {
+          "category": "Best Director",
+          "count": 1
+        },
+        {
+          "category": "Cinematography",
+          "count": 1
+        },
+        {
+          "category": "Film Editing",
+          "count": 1
+        },
+        {
+          "category": "Production Design",
+          "count": 1
+        },
+        {
+          "category": "Original Score",
+          "count": 1
+        },
+        {
+          "category": "Original Song",
+          "count": 1
+        },
+        {
+          "category": "Costume Design",
+          "count": 1
+        }
+      ],
+      "expected_points": 18.0
+    },
+    {
+      "title": "Knight of Fortune",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Live Action Short",
+          "count": 1
+        }
+      ],
+      "expected_points": 0.5
+    },
+    {
+      "title": "Letter to a Pig",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Animated Short",
+          "count": 1
+        }
+      ],
+      "expected_points": 0.5
+    },
+    {
+      "title": "Maestro",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Best Picture",
+          "count": 1
+        },
+        {
+          "category": "Lead Actor",
+          "count": 1
+        },
+        {
+          "category": "Lead Actress",
+          "count": 1
+        },
+        {
+          "category": "Original Screenplay",
+          "count": 1
+        },
+        {
+          "category": "Cinematography",
+          "count": 1
+        },
+        {
+          "category": "Makeup and Hairstyling",
+          "count": 1
+        },
+        {
+          "category": "Sound",
+          "count": 1
+        }
+      ],
+      "expected_points": 15.0
+    },
+    {
+      "title": "May December",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Original Screenplay",
+          "count": 1
+        }
+      ],
+      "expected_points": 2.0
+    },
+    {
+      "title": "Mission: Impossible - Dead Reckoning Part One",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Visual Effects",
+          "count": 1
+        },
+        {
+          "category": "Sound",
+          "count": 1
+        }
+      ],
+      "expected_points": 2.0
+    },
+    {
+      "title": "Nǎi Nai and Wài Pó",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Documentary Short",
+          "count": 1
+        }
+      ],
+      "expected_points": 0.5
+    },
+    {
+      "title": "Napoleon",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Production Design",
+          "count": 1
+        },
+        {
+          "category": "Costume Design",
+          "count": 1
+        },
+        {
+          "category": "Visual Effects",
+          "count": 1
+        }
+      ],
+      "expected_points": 3.0
+    },
+    {
+      "title": "Nimona",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Animated Feature",
+          "count": 1
+        }
+      ],
+      "expected_points": 3.0
+    },
+    {
+      "title": "Ninety-Five Senses",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Animated Short",
+          "count": 1
+        }
+      ],
+      "expected_points": 0.5
+    },
+    {
+      "title": "Nyad",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Lead Actress",
+          "count": 1
+        },
+        {
+          "category": "Supporting Actress",
+          "count": 1
+        }
+      ],
+      "expected_points": 5.0
+    },
+    {
+      "title": "Oppenheimer",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Best Picture",
+          "count": 1
+        },
+        {
+          "category": "Lead Actor",
+          "count": 1
+        },
+        {
+          "category": "Supporting Actor",
+          "count": 1
+        },
+        {
+          "category": "Supporting Actress",
+          "count": 1
+        },
+        {
+          "category": "Best Director",
+          "count": 1
+        },
+        {
+          "category": "Adapted Screenplay",
+          "count": 1
+        },
+        {
+          "category": "Cinematography",
+          "count": 1
+        },
+        {
+          "category": "Film Editing",
+          "count": 1
+        },
+        {
+          "category": "Production Design",
+          "count": 1
+        },
+        {
+          "category": "Original Score",
+          "count": 1
+        },
+        {
+          "category": "Makeup and Hairstyling",
+          "count": 1
+        },
+        {
+          "category": "Costume Design",
+          "count": 1
+        },
+        {
+          "category": "Sound",
+          "count": 1
+        }
+      ],
+      "expected_points": 23.0
+    },
+    {
+      "title": "Our Uniform",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Animated Short",
+          "count": 1
+        }
+      ],
+      "expected_points": 0.5
+    },
+    {
+      "title": "Pachyderme",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Animated Short",
+          "count": 1
+        }
+      ],
+      "expected_points": 0.5
+    },
+    {
+      "title": "Past Lives",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Best Picture",
+          "count": 1
+        },
+        {
+          "category": "Original Screenplay",
+          "count": 1
+        }
+      ],
+      "expected_points": 6.0
+    },
+    {
+      "title": "Perfect Days",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "International Feature Film",
+          "count": 1
+        }
+      ],
+      "expected_points": 3.0
+    },
+    {
+      "title": "Poor Things",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Best Picture",
+          "count": 1
+        },
+        {
+          "category": "Lead Actress",
+          "count": 1
+        },
+        {
+          "category": "Supporting Actor",
+          "count": 1
+        },
+        {
+          "category": "Best Director",
+          "count": 1
+        },
+        {
+          "category": "Adapted Screenplay",
+          "count": 1
+        },
+        {
+          "category": "Cinematography",
+          "count": 1
+        },
+        {
+          "category": "Film Editing",
+          "count": 1
+        },
+        {
+          "category": "Production Design",
+          "count": 1
+        },
+        {
+          "category": "Original Score",
+          "count": 1
+        },
+        {
+          "category": "Makeup and Hairstyling",
+          "count": 1
+        },
+        {
+          "category": "Costume Design",
+          "count": 1
+        }
+      ],
+      "expected_points": 20.0
+    },
+    {
+      "title": "Red, White and Blue",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Live Action Short",
+          "count": 1
+        }
+      ],
+      "expected_points": 0.5
+    },
+    {
+      "title": "Robot Dreams",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Animated Feature",
+          "count": 1
+        }
+      ],
+      "expected_points": 3.0
+    },
+    {
+      "title": "Rustin",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Lead Actor",
+          "count": 1
+        }
+      ],
+      "expected_points": 3.0
+    },
+    {
+      "title": "Society of the Snow",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "International Feature Film",
+          "count": 1
+        },
+        {
+          "category": "Makeup and Hairstyling",
+          "count": 1
+        }
+      ],
+      "expected_points": 4.0
+    },
+    {
+      "title": "Spider-Man: Across the Spider-Verse",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Animated Feature",
+          "count": 1
+        }
+      ],
+      "expected_points": 3.0
+    },
+    {
+      "title": "The ABCs of Book Banning",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Documentary Short",
+          "count": 1
+        }
+      ],
+      "expected_points": 0.5
+    },
+    {
+      "title": "The After",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Live Action Short",
+          "count": 1
+        }
+      ],
+      "expected_points": 0.5
+    },
+    {
+      "title": "The Barber of Little Rock",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Documentary Short",
+          "count": 1
+        }
+      ],
+      "expected_points": 0.5
+    },
+    {
+      "title": "The Boy and the Heron",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Animated Feature",
+          "count": 1
+        }
+      ],
+      "expected_points": 3.0
+    },
+    {
+      "title": "The Color Purple",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Supporting Actress",
+          "count": 1
+        }
+      ],
+      "expected_points": 2.0
+    },
+    {
+      "title": "The Creator",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Visual Effects",
+          "count": 1
+        },
+        {
+          "category": "Sound",
+          "count": 1
+        }
+      ],
+      "expected_points": 2.0
+    },
+    {
+      "title": "The Eternal Memory",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Documentary Feature",
+          "count": 1
+        }
+      ],
+      "expected_points": 3.0
+    },
+    {
+      "title": "The Holdovers",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Best Picture",
+          "count": 1
+        },
+        {
+          "category": "Lead Actor",
+          "count": 1
+        },
+        {
+          "category": "Supporting Actress",
+          "count": 1
+        },
+        {
+          "category": "Original Screenplay",
+          "count": 1
+        },
+        {
+          "category": "Film Editing",
+          "count": 1
+        }
+      ],
+      "expected_points": 12.0
+    },
+    {
+      "title": "The Last Repair Shop",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Documentary Short",
+          "count": 1
+        }
+      ],
+      "expected_points": 0.5
+    },
+    {
+      "title": "The Teachers' Lounge",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "International Feature Film",
+          "count": 1
+        }
+      ],
+      "expected_points": 3.0
+    },
+    {
+      "title": "The Wonderful Story of Henry Sugar",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Live Action Short",
+          "count": 1
+        }
+      ],
+      "expected_points": 0.5
+    },
+    {
+      "title": "The Zone of Interest",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Best Picture",
+          "count": 1
+        },
+        {
+          "category": "Best Director",
+          "count": 1
+        },
+        {
+          "category": "Adapted Screenplay",
+          "count": 1
+        },
+        {
+          "category": "International Feature Film",
+          "count": 1
+        },
+        {
+          "category": "Sound",
+          "count": 1
+        }
+      ],
+      "expected_points": 13.0
+    },
+    {
+      "title": "To Kill a Tiger",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Documentary Feature",
+          "count": 1
+        }
+      ],
+      "expected_points": 3.0
+    },
+    {
+      "title": "War Is Over!",
+      "flat_points": 0.0,
+      "nominations": [
+        {
+          "category": "Animated Short",
+          "count": 1
+        }
+      ],
+      "expected_points": 0.5
+    },
+    {
+      "title": "Air",
+      "flat_points": 0.5,
+      "nominations": [],
+      "expected_points": 0.5
+    },
+    {
+      "title": "All of Us Strangers",
+      "flat_points": 0.5,
+      "nominations": [],
+      "expected_points": 0.5
+    },
+    {
+      "title": "Beau Is Afraid",
+      "flat_points": 0.5,
+      "nominations": [],
+      "expected_points": 0.5
+    },
+    {
+      "title": "Dream Scenario",
+      "flat_points": 0.5,
+      "nominations": [],
+      "expected_points": 0.5
+    },
+    {
+      "title": "Fallen Leaves",
+      "flat_points": 0.5,
+      "nominations": [],
+      "expected_points": 0.5
+    },
+    {
+      "title": "Ferrari",
+      "flat_points": 0.5,
+      "nominations": [],
+      "expected_points": 0.5
+    },
+    {
+      "title": "John Wick: Chapter 4",
+      "flat_points": 0.5,
+      "nominations": [],
+      "expected_points": 0.5
+    },
+    {
+      "title": "No Hard Feelings",
+      "flat_points": 0.5,
+      "nominations": [],
+      "expected_points": 0.5
+    },
+    {
+      "title": "Priscilla",
+      "flat_points": 0.5,
+      "nominations": [],
+      "expected_points": 0.5
+    },
+    {
+      "title": "Saltburn",
+      "flat_points": 0.5,
+      "nominations": [],
+      "expected_points": 0.5
+    },
+    {
+      "title": "She Came to Me",
+      "flat_points": 0.5,
+      "nominations": [],
+      "expected_points": 0.5
+    },
+    {
+      "title": "Suzume",
+      "flat_points": 0.5,
+      "nominations": [],
+      "expected_points": 0.5
+    },
+    {
+      "title": "Taylor Swift: The Eras Tour",
+      "flat_points": 0.5,
+      "nominations": [],
+      "expected_points": 0.5
+    },
+    {
+      "title": "The Super Mario Bros. Movie",
+      "flat_points": 0.5,
+      "nominations": [],
+      "expected_points": 0.5
+    },
+    {
+      "title": "Wish",
+      "flat_points": 0.5,
+      "nominations": [],
+      "expected_points": 0.5
+    },
+    {
+      "title": "Wonka",
+      "flat_points": 0.5,
+      "nominations": [],
+      "expected_points": 0.5
+    }
+  ]
+}

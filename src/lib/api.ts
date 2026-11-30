@@ -1,0 +1,530 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useUserId } from './auth';
+import { appUrl, supabase } from './supabase';
+import type {
+  Category,
+  Contest,
+  ContestMovie,
+  Group,
+  GroupInvite,
+  GroupMember,
+  GroupRole,
+  LeaderboardRow,
+  Movie,
+  Nomination,
+  TmdbResult,
+  WatchLog,
+} from './types';
+
+function unwrap<T>({ data, error }: { data: T | null; error: { message: string } | null }): T {
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
+// ---------------------------------------------------------------------------
+// Groups
+// ---------------------------------------------------------------------------
+export function useMyGroups() {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: ['groups', userId],
+    queryFn: async () => {
+      const rows = unwrap(
+        await supabase
+          .from('group_members')
+          .select('role, group:groups(*)')
+          .eq('user_id', userId)
+          .order('joined_at', { ascending: false }),
+      ) as unknown as { role: GroupRole; group: Group }[];
+      return rows.map((r) => ({ ...r.group, role: r.role }));
+    },
+    enabled: !!userId,
+  });
+}
+
+export function useGroup(groupId: string) {
+  return useQuery({
+    queryKey: ['group', groupId],
+    queryFn: async () => unwrap(await supabase.from('groups').select('*').eq('id', groupId).single()) as Group,
+  });
+}
+
+export function useGroupMembers(groupId: string) {
+  return useQuery({
+    queryKey: ['group-members', groupId],
+    queryFn: async () =>
+      unwrap(
+        await supabase
+          .from('group_members')
+          .select('*, profile:profiles(*)')
+          .eq('group_id', groupId)
+          .order('joined_at'),
+      ) as unknown as GroupMember[],
+  });
+}
+
+/** The signed-in user's role in a group (undefined while loading / not a member). */
+export function useMyRole(groupId: string | undefined): GroupRole | undefined {
+  const userId = useUserId();
+  const members = useGroupMembers(groupId ?? '');
+  return members.data?.find((m) => m.user_id === userId)?.role;
+}
+
+export function useCreateGroup() {
+  const qc = useQueryClient();
+  const userId = useUserId();
+  return useMutation({
+    mutationFn: async (input: { name: string; description: string }) =>
+      unwrap(
+        await supabase
+          .from('groups')
+          .insert({ name: input.name.trim(), description: input.description.trim(), owner_id: userId })
+          .select()
+          .single(),
+      ) as Group,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['groups'] }),
+  });
+}
+
+export function useUpdateGroup(groupId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (patch: Partial<Pick<Group, 'name' | 'description'>>) =>
+      unwrap(await supabase.from('groups').update(patch).eq('id', groupId).select().single()),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['group', groupId] });
+      qc.invalidateQueries({ queryKey: ['groups'] });
+    },
+  });
+}
+
+export function useSetMemberRole(groupId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { userId: string; role: Exclude<GroupRole, 'owner'> }) =>
+      unwrap(await supabase.rpc('set_member_role', { p_group: groupId, p_user: input.userId, p_role: input.role })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['group-members', groupId] }),
+  });
+}
+
+export function useRemoveMember(groupId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (userId: string) =>
+      unwrap(await supabase.from('group_members').delete().eq('group_id', groupId).eq('user_id', userId)),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['group-members', groupId] }),
+  });
+}
+
+export function useJoinGroup() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (token: string) => unwrap(await supabase.rpc('join_group', { p_token: token })) as string,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['groups'] }),
+  });
+}
+
+export const joinLink = (codeOrToken: string) => `${appUrl.replace(/\/$/, '')}/join/${codeOrToken}`;
+
+// ---------------------------------------------------------------------------
+// Invites
+// ---------------------------------------------------------------------------
+export function useGroupInvites(groupId: string, enabled = true) {
+  return useQuery({
+    queryKey: ['invites', groupId],
+    queryFn: async () =>
+      unwrap(
+        await supabase
+          .from('group_invites')
+          .select('*')
+          .eq('group_id', groupId)
+          .eq('status', 'pending')
+          .order('created_at', { ascending: false }),
+      ) as GroupInvite[],
+    enabled,
+  });
+}
+
+export type InviteResult = { id: string; email: string | null; phone: string | null; link: string; sent: boolean; error?: string };
+
+export function useSendInvites(groupId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { emails: string[]; phones: string[] }) => {
+      const { data, error } = await supabase.functions.invoke('send-invites', {
+        body: { groupId, emails: input.emails, phones: input.phones, appUrl },
+      });
+      if (error) throw new Error(error.message);
+      if (data?.error) throw new Error(data.error);
+      return (data?.invites ?? []) as InviteResult[];
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['invites', groupId] }),
+  });
+}
+
+export function useRevokeInvite(groupId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (inviteId: string) =>
+      unwrap(await supabase.from('group_invites').update({ status: 'revoked' }).eq('id', inviteId)),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['invites', groupId] }),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Contests
+// ---------------------------------------------------------------------------
+export function useGroupContests(groupId: string) {
+  return useQuery({
+    queryKey: ['contests', groupId],
+    queryFn: async () =>
+      unwrap(
+        await supabase.from('contests').select('*').eq('group_id', groupId).order('created_at', { ascending: false }),
+      ) as Contest[],
+  });
+}
+
+export function useContest(contestId: string) {
+  return useQuery({
+    queryKey: ['contest', contestId],
+    queryFn: async () => unwrap(await supabase.from('contests').select('*').eq('id', contestId).single()) as Contest,
+  });
+}
+
+export function useCanManageContest(contest: Contest | undefined) {
+  const userId = useUserId();
+  const role = useMyRole(contest?.group_id);
+  if (!contest) return false;
+  return contest.created_by === userId || role === 'owner' || role === 'admin';
+}
+
+export function useCreateContest() {
+  const qc = useQueryClient();
+  const userId = useUserId();
+  return useMutation({
+    mutationFn: async (input: { groupId: string; name: string; description: string }) =>
+      unwrap(
+        await supabase
+          .from('contests')
+          .insert({
+            group_id: input.groupId,
+            name: input.name.trim(),
+            description: input.description.trim(),
+            created_by: userId,
+          })
+          .select()
+          .single(),
+      ) as Contest,
+    onSuccess: (c) => qc.invalidateQueries({ queryKey: ['contests', c.group_id] }),
+  });
+}
+
+/** Contest movies with their computed points, highest first. */
+export function useContestMovies(contestId: string) {
+  return useQuery({
+    queryKey: ['contest-movies', contestId],
+    queryFn: async () => {
+      const points = unwrap(
+        await supabase.from('contest_movie_points').select('*').eq('contest_id', contestId),
+      ) as Omit<ContestMovie, 'movie'>[];
+      if (points.length === 0) return [] as ContestMovie[];
+      const movies = unwrap(
+        await supabase.from('movies').select('*').in('id', points.map((p) => p.movie_id)),
+      ) as Movie[];
+      const byId = new Map(movies.map((m) => [m.id, m]));
+      return points
+        .map((p) => ({
+          ...p,
+          flat_points: Number(p.flat_points),
+          points: Number(p.points),
+          movie: byId.get(p.movie_id)!,
+        }))
+        .sort((a, b) => b.points - a.points || a.movie.title.localeCompare(b.movie.title));
+    },
+  });
+}
+
+export function useCategories(contestId: string) {
+  return useQuery({
+    queryKey: ['categories', contestId],
+    queryFn: async () =>
+      (
+        unwrap(
+          await supabase
+            .from('contest_categories')
+            .select('*')
+            .eq('contest_id', contestId)
+            .order('sort_order')
+            .order('name'),
+        ) as Category[]
+      ).map((c) => ({ ...c, weight: Number(c.weight) })),
+  });
+}
+
+export function useNominations(contestId: string) {
+  return useQuery({
+    queryKey: ['nominations', contestId],
+    queryFn: async () =>
+      unwrap(
+        await supabase
+          .from('nominations')
+          .select('id, category_id, contest_movie_id, nominee_label, contest_movies!inner(contest_id)')
+          .eq('contest_movies.contest_id', contestId),
+      ) as Nomination[],
+  });
+}
+
+function useInvalidateContest(contestId: string) {
+  const qc = useQueryClient();
+  return () => {
+    qc.invalidateQueries({ queryKey: ['contest-movies', contestId] });
+    qc.invalidateQueries({ queryKey: ['categories', contestId] });
+    qc.invalidateQueries({ queryKey: ['nominations', contestId] });
+    qc.invalidateQueries({ queryKey: ['leaderboard', contestId] });
+  };
+}
+
+export function useAddMovieToContest(contestId: string) {
+  const invalidate = useInvalidateContest(contestId);
+  return useMutation({
+    mutationFn: async (m: TmdbResult) => {
+      const movieId = unwrap(
+        await supabase.rpc('upsert_movie', {
+          p_tmdb_id: m.tmdb_id,
+          p_title: m.title,
+          p_release_year: m.release_year,
+          p_poster_path: m.poster_path,
+          p_overview: m.overview,
+        }),
+      ) as string;
+      const { error } = await supabase.from('contest_movies').insert({ contest_id: contestId, movie_id: movieId });
+      if (error && error.code !== '23505') throw new Error(error.message); // ignore "already added"
+      return movieId;
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateContestMovie(contestId: string) {
+  const invalidate = useInvalidateContest(contestId);
+  return useMutation({
+    mutationFn: async (input: { contestMovieId: string; flatPoints: number }) =>
+      unwrap(
+        await supabase.from('contest_movies').update({ flat_points: input.flatPoints }).eq('id', input.contestMovieId),
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRemoveContestMovie(contestId: string) {
+  const invalidate = useInvalidateContest(contestId);
+  return useMutation({
+    mutationFn: async (contestMovieId: string) =>
+      unwrap(await supabase.from('contest_movies').delete().eq('id', contestMovieId)),
+    onSuccess: invalidate,
+  });
+}
+
+export function useSaveCategory(contestId: string) {
+  const invalidate = useInvalidateContest(contestId);
+  return useMutation({
+    mutationFn: async (input: { id?: string; name: string; weight: number; sort_order?: number }) => {
+      if (input.id) {
+        return unwrap(
+          await supabase
+            .from('contest_categories')
+            .update({ name: input.name.trim(), weight: input.weight })
+            .eq('id', input.id),
+        );
+      }
+      return unwrap(
+        await supabase.from('contest_categories').insert({
+          contest_id: contestId,
+          name: input.name.trim(),
+          weight: input.weight,
+          sort_order: input.sort_order ?? 0,
+        }),
+      );
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useAddCategories(contestId: string) {
+  const invalidate = useInvalidateContest(contestId);
+  return useMutation({
+    mutationFn: async (rows: { name: string; weight: number }[]) =>
+      unwrap(
+        await supabase
+          .from('contest_categories')
+          .insert(rows.map((r, i) => ({ contest_id: contestId, name: r.name, weight: r.weight, sort_order: i + 1 }))),
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteCategory(contestId: string) {
+  const invalidate = useInvalidateContest(contestId);
+  return useMutation({
+    mutationFn: async (categoryId: string) =>
+      unwrap(await supabase.from('contest_categories').delete().eq('id', categoryId)),
+    onSuccess: invalidate,
+  });
+}
+
+export function useAddNomination(contestId: string) {
+  const invalidate = useInvalidateContest(contestId);
+  return useMutation({
+    mutationFn: async (input: { categoryId: string; contestMovieId: string; nomineeLabel?: string }) =>
+      unwrap(
+        await supabase.from('nominations').insert({
+          category_id: input.categoryId,
+          contest_movie_id: input.contestMovieId,
+          nominee_label: input.nomineeLabel?.trim() || null,
+        }),
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteNomination(contestId: string) {
+  const invalidate = useInvalidateContest(contestId);
+  return useMutation({
+    mutationFn: async (nominationId: string) =>
+      unwrap(await supabase.from('nominations').delete().eq('id', nominationId)),
+    onSuccess: invalidate,
+  });
+}
+
+export function useLeaderboard(contestId: string) {
+  return useQuery({
+    queryKey: ['leaderboard', contestId],
+    queryFn: async () =>
+      (
+        unwrap(
+          await supabase
+            .from('contest_leaderboard')
+            .select('*')
+            .eq('contest_id', contestId)
+            .order('rank')
+            .order('display_name'),
+        ) as LeaderboardRow[]
+      ).map((r) => ({ ...r, points: Number(r.points) })),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Movies search & watch logs
+// ---------------------------------------------------------------------------
+export function useTmdbSearch(query: string) {
+  return useQuery({
+    queryKey: ['tmdb', query],
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke('tmdb-search', { body: { query } });
+      if (error) throw new Error(error.message);
+      if (data?.error) throw new Error(data.error);
+      return (data?.results ?? []) as TmdbResult[];
+    },
+    enabled: query.trim().length >= 2,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useMovie(movieId: string) {
+  return useQuery({
+    queryKey: ['movie', movieId],
+    queryFn: async () => unwrap(await supabase.from('movies').select('*').eq('id', movieId).single()) as Movie,
+  });
+}
+
+export function useMyWatchLogs() {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: ['my-watches', userId],
+    queryFn: async () =>
+      unwrap(await supabase.from('watch_logs').select('*').eq('user_id', userId)) as WatchLog[],
+    enabled: !!userId,
+  });
+}
+
+/** All visible watch logs (mine + group-mates') for one movie, with reviewer names. */
+export function useMovieWatchLogs(movieId: string) {
+  return useQuery({
+    queryKey: ['movie-watches', movieId],
+    queryFn: async () =>
+      (
+        unwrap(
+          await supabase
+            .from('watch_logs')
+            .select('*, profile:profiles(display_name, avatar_url)')
+            .eq('movie_id', movieId)
+            .order('watched_at', { ascending: false }),
+        ) as unknown as (WatchLog & { profile: { display_name: string; avatar_url: string | null } })[]
+      ).map((w) => ({ ...w, rating: w.rating == null ? null : Number(w.rating) })),
+  });
+}
+
+function useInvalidateWatches() {
+  const qc = useQueryClient();
+  return (movieId: string) => {
+    qc.invalidateQueries({ queryKey: ['my-watches'] });
+    qc.invalidateQueries({ queryKey: ['movie-watches', movieId] });
+    qc.invalidateQueries({ queryKey: ['leaderboard'] });
+  };
+}
+
+/** Mark a movie seen / unseen, with an optimistic update of my watch list. */
+export function useToggleWatched() {
+  const qc = useQueryClient();
+  const userId = useUserId();
+  const invalidate = useInvalidateWatches();
+  const key = ['my-watches', userId];
+  return useMutation({
+    mutationFn: async (input: { movieId: string; watched: boolean }) => {
+      if (input.watched) {
+        return unwrap(
+          await supabase
+            .from('watch_logs')
+            .upsert({ user_id: userId, movie_id: input.movieId }, { onConflict: 'user_id,movie_id', ignoreDuplicates: true }),
+        );
+      }
+      return unwrap(await supabase.from('watch_logs').delete().eq('user_id', userId).eq('movie_id', input.movieId));
+    },
+    onMutate: async ({ movieId, watched }) => {
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueryData<WatchLog[]>(key);
+      qc.setQueryData<WatchLog[]>(key, (old = []) =>
+        watched
+          ? [
+              ...old,
+              { id: `optimistic-${movieId}`, user_id: userId, movie_id: movieId, watched_at: new Date().toISOString(), rating: null, review: null },
+            ]
+          : old.filter((w) => w.movie_id !== movieId),
+      );
+      return { previous };
+    },
+    onError: (_e, _v, ctx) => ctx?.previous && qc.setQueryData(key, ctx.previous),
+    onSettled: (_d, _e, v) => invalidate(v.movieId),
+  });
+}
+
+export function useSaveReview() {
+  const userId = useUserId();
+  const invalidate = useInvalidateWatches();
+  return useMutation({
+    mutationFn: async (input: { movieId: string; rating: number | null; review: string }) =>
+      unwrap(
+        await supabase.from('watch_logs').upsert(
+          {
+            user_id: userId,
+            movie_id: input.movieId,
+            rating: input.rating,
+            review: input.review.trim() || null,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'user_id,movie_id' },
+        ),
+      ),
+    onSuccess: (_d, v) => invalidate(v.movieId),
+  });
+}

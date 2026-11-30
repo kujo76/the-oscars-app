@@ -1,0 +1,85 @@
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { StarRating } from '@/components/StarRating';
+import { Body, Button, Card, Empty, ErrorText, Field, Heading, Loading, Poster, Screen, styles } from '@/components/ui';
+import { useMovie, useMovieWatchLogs, useSaveReview, useToggleWatched } from '@/lib/api';
+import { useUserId } from '@/lib/auth';
+
+export default function MovieDetail() {
+  const { movieId } = useLocalSearchParams<{ movieId: string }>();
+  const userId = useUserId();
+  const movie = useMovie(movieId);
+  const logs = useMovieWatchLogs(movieId);
+  const save = useSaveReview();
+  const toggle = useToggleWatched();
+
+  const mine = logs.data?.find((l) => l.user_id === userId);
+  const others = logs.data?.filter((l) => l.user_id !== userId) ?? [];
+  const [rating, setRating] = useState<number | null>(null);
+  const [review, setReview] = useState('');
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    setRating(mine?.rating ?? null);
+    setReview(mine?.review ?? '');
+  }, [mine?.rating, mine?.review]);
+
+  if (movie.isLoading) return <Loading />;
+  if (!movie.data) return <Screen><ErrorText error={movie.error ?? 'Movie not found'} /></Screen>;
+
+  const dirty = rating !== (mine?.rating ?? null) || review.trim() !== (mine?.review ?? '');
+
+  return (
+    <Screen>
+      <Stack.Screen options={{ title: movie.data.title }} />
+      <View style={[styles.row, { alignItems: 'flex-start' }]}>
+        <Poster path={movie.data.poster_path} size={110} />
+        <View style={{ flex: 1, gap: 6 }}>
+          <Heading>
+            {movie.data.title}
+            {movie.data.release_year ? ` (${movie.data.release_year})` : ''}
+          </Heading>
+          <Body muted style={{ fontSize: 14 }} numberOfLines={8}>{movie.data.overview}</Body>
+        </View>
+      </View>
+
+      <Button
+        title={mine ? '✓ Seen — tap to undo' : 'Mark as seen'}
+        variant={mine ? 'secondary' : 'primary'}
+        loading={toggle.isPending}
+        onPress={() => toggle.mutate({ movieId, watched: !mine })}
+      />
+
+      <Heading>Your rating & review</Heading>
+      <StarRating value={rating} onChange={(v) => { setRating(v); setSaved(false); }} size={34} />
+      <Field
+        value={review}
+        onChangeText={(v) => { setReview(v); setSaved(false); }}
+        multiline
+        placeholder="What did you think?"
+      />
+      <ErrorText error={save.error ?? toggle.error} />
+      <Button
+        title={saved && !dirty ? 'Saved' : mine ? 'Save' : 'Save (also marks as seen)'}
+        disabled={!dirty}
+        loading={save.isPending}
+        onPress={() => save.mutate({ movieId, rating, review }, { onSuccess: () => setSaved(true) })}
+      />
+
+      <Heading>From your groups</Heading>
+      {logs.isLoading ? <Loading /> : null}
+      {others.length === 0 ? <Empty>No one else in your groups has logged this yet.</Empty> : null}
+      {others.map((l) => (
+        <Card key={l.id}>
+          <View style={[styles.row, { justifyContent: 'space-between' }]}>
+            <Body style={{ fontWeight: '600' }}>{l.profile.display_name}</Body>
+            {l.rating ? <StarRating value={l.rating} size={16} /> : <Body muted style={{ fontSize: 13 }}>Seen</Body>}
+          </View>
+          {l.review ? <Body>{l.review}</Body> : null}
+          <Body muted style={{ fontSize: 12 }}>{new Date(l.watched_at).toLocaleDateString()}</Body>
+        </Card>
+      ))}
+    </Screen>
+  );
+}

@@ -1,0 +1,13 @@
+{
+  "short_name": "Novelty Buckets",
+  "name": "Novelty Buckets",
+  "description": "Log the movies you watch with your group and compete in contests.",
+  "icons": [
+    { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/icon-512.png", "type": "image/png", "sizes": "512x512" }
+  ],
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#121110",
+  "background_color": "#121110"
+}
