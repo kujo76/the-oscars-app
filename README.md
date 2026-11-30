@@ -1,37 +1,45 @@
 # Novelty Buckets
 
-A group movie-logging app with configurable, point-based contests. v1 targets the 2027 Oscar contest:
-log the nominated movies you've seen, and each movie scores the sum of its weighted nominations.
+A collection of bucket lists that can be gamified with contests. Make a list of films to see (or
+anything else), check things off, and share lists with friends; a group can turn a list into a
+contest with points and a leaderboard. The flagship is the movie novelty and the yearly Oscar
+contest. See [Plan.md](Plan.md) for the vision and roadmap, and [HANDOFF.md](HANDOFF.md) for the
+current state of work.
 
 - **Client**: Expo (React Native + Expo Router, TypeScript), shipped as an installable **PWA**. The same code can later be built for iOS/Android with EAS.
 - **Backend**: Supabase (Postgres, Row-Level Security, Google sign-in, Edge Functions).
-- **Movie data**: TMDB, proxied through the `tmdb-search` Edge Function.
+- **Movie data**: TMDB, proxied through the `tmdb-search` Edge Function (typo-tolerant).
 - **Invites**: email via Resend (`send-invites` Edge Function), plus shareable join links. Phone invites open your own Messages app with the link pre-filled.
 
-## How scoring works
+## Data model
 
-| Concept | Where |
+| Concept | Table / view |
 | --- | --- |
-| Category weights (Best Picture 4, Lead Actor 3, …) | `contest_categories.weight` |
-| A nomination (a movie can have several per category) | `nominations` |
-| Flat points for movies counted without a nomination | `contest_movies.flat_points` |
-| Movie points = flat points + sum of its nominations' weights | `contest_movie_points` view |
-| Contestant score = sum of the points of movies they've logged | `contest_leaderboard` view |
+| Item: a movie (TMDB) or a custom free-text entry (`novelty`) | `items` |
+| Bucket: a list owned by a person (`owner_user_id`) or a group (`group_id`) | `buckets` |
+| Items on a bucket, with optional per-item flat points | `bucket_items` |
+| Invited members and managers of personal buckets | `bucket_members` |
+| A person's check-off, rating and review of an item | `activity_logs` |
+| Scoring (when `buckets.scoring_enabled`): weighted categories | `bucket_categories` |
+| A nomination (an item can have several per category) | `nominations` |
+| Item points = nomination weights if nominated, else flat/extra points | `bucket_item_points` view |
+| Score per participant | `bucket_leaderboard` view |
 
-Watch logs (seen, star rating, review) belong to the user and movie, not to a contest. A single check-off counts in every contest that includes that movie.
+Seen is seen: a movie check-off counts in every bucket and contest containing that movie.
+Custom items belong to one bucket. A contest is a bucket with scoring on (usually group-owned).
 
 ## Project layout
 
 ```
-src/app/                Expo Router screens ((app)/ requires sign-in)
+src/app/                Expo Router screens ((app)/ requires sign-in; buckets/ holds lists and contests)
 src/lib/                Supabase client, auth, data hooks (api.ts), types
 src/components/         UI kit, invite input, star rating
 supabase/migrations/    Schema + RLS + scoring views
 supabase/functions/     tmdb-search, send-invites
-tests/                  Scoring regression + RLS tests (in-memory Postgres via PGlite)
+tests/                  Scoring regression, RLS, bucket and parser tests (in-memory Postgres via PGlite)
 scripts/                extract-2024.py (private xlsx → fixtures), import-2024.ts (demo contest)
 data/                   Public/structural data (e.g. oscars-2024.json: categories, weights, nominations)
-private/                Git-ignored source spreadsheets and anything with participants' personal data
+private/                Git-ignored source spreadsheets, personal data, and local DB backups
 ```
 
 ## Setup

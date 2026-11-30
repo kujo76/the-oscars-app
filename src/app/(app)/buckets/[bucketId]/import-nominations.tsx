@@ -6,7 +6,7 @@ import { Body, Button, Card, ConfirmDialog, ErrorText, Field, Heading, Loading, 
 import {
   resolveTitles,
   useCategories,
-  useContestMovies,
+  useBucketItems,
   useImportNominations,
   useNominations,
   type NominationImportRow,
@@ -20,9 +20,9 @@ import {
   suggestCategory,
 } from '@/lib/importParsing';
 import { OSCAR_CATEGORIES } from '@/lib/oscarTemplate';
-import type { Category, ContestMovie, TmdbResult } from '@/lib/types';
+import type { Category, BucketItem, TmdbResult } from '@/lib/types';
 
-type Resolved = { kind: 'contest'; cm: ContestMovie } | { kind: 'tmdb'; movie: TmdbResult } | { kind: 'none' };
+type Resolved = { kind: 'contest'; cm: BucketItem } | { kind: 'tmdb'; movie: TmdbResult } | { kind: 'none' };
 
 type Row = {
   line: string;
@@ -55,12 +55,12 @@ Paul Giamatti – The Holdovers`;
 
 /** Paste the nominations list (category headers followed by nominees) and import it in one go. */
 export default function ImportNominations() {
-  const { contestId } = useLocalSearchParams<{ contestId: string }>();
+  const { bucketId } = useLocalSearchParams<{ bucketId: string }>();
   const t = useTheme();
-  const categories = useCategories(contestId);
-  const movies = useContestMovies(contestId);
-  const nominations = useNominations(contestId);
-  const importNoms = useImportNominations(contestId);
+  const categories = useCategories(bucketId);
+  const movies = useBucketItems(bucketId);
+  const nominations = useNominations(bucketId);
+  const importNoms = useImportNominations(bucketId);
 
   const [text, setText] = useState('');
   const [replace, setReplace] = useState(true);
@@ -72,8 +72,8 @@ export default function ImportNominations() {
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState<number | null>(null);
 
-  const byTitle = useMemo(() => new Map(movies.data?.map((m) => [normalizeTitle(m.movie.title), m])), [movies.data]);
-  const byTmdb = useMemo(() => new Map(movies.data?.map((m) => [m.movie.tmdb_id, m])), [movies.data]);
+  const byTitle = useMemo(() => new Map(movies.data?.map((m) => [normalizeTitle(m.item.title), m])), [movies.data]);
+  const byTmdb = useMemo(() => new Map(movies.data?.map((m) => [m.item.tmdb_id, m])), [movies.data]);
   const parsed = useMemo(
     () => parseNominations(text, categories.data ?? [], new Set(byTitle.keys())),
     [text, categories.data, byTitle],
@@ -98,7 +98,7 @@ export default function ImportNominations() {
           newKey = `new:${b}`;
           const suggestion = suggestCategory(block.header, OSCAR_CATEGORIES);
           newCats[newKey] = { header: block.header, name: suggestion.name, weight: String(suggestion.weight), create: true };
-          category = { id: newKey, contest_id: contestId, name: suggestion.name, weight: suggestion.weight, sort_order: 0 };
+          category = { id: newKey, bucket_id: bucketId, name: suggestion.name, weight: suggestion.weight, sort_order: 0 };
         }
         for (const line of block.lines) {
           const hit = matchKnownTitle(line, known);
@@ -187,7 +187,7 @@ export default function ImportNominations() {
           rows: selected.map<NominationImportRow>((r) => ({
             ...(r.newKey ? { categoryKey: r.newKey } : { categoryId: r.category.id }),
             label: r.label,
-            movie: r.resolved.kind === 'contest' ? { movieId: r.resolved.cm.movie_id } : (r.resolved as { movie: TmdbResult }).movie,
+            movie: r.resolved.kind === 'contest' ? { itemId: r.resolved.cm.item_id } : (r.resolved as { movie: TmdbResult }).movie,
           })),
         },
         { onSuccess: (n) => setDone(n), onSettled: () => setConfirming(false) },
@@ -221,7 +221,7 @@ export default function ImportNominations() {
           const header = r.category.id !== lastCategory ? r.category : null;
           lastCategory = r.category.id;
           const chosen: MatchChoice | null =
-            r.resolved.kind === 'contest' ? r.resolved.cm.movie : r.resolved.kind === 'tmdb' ? r.resolved.movie : null;
+            r.resolved.kind === 'contest' ? r.resolved.cm.item : r.resolved.kind === 'tmdb' ? r.resolved.movie : null;
           return (
             <View key={i} style={{ gap: 6 }}>
               {header && r.newKey ? (

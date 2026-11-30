@@ -40,7 +40,7 @@ before(async () => {
       [owner],
     );
     const c = await tx.query<{ id: string }>(
-      `insert into contests (group_id, name, description, created_by) values ($1, '2024 Oscar Challenge', 'Regression', $2) returning id`,
+      `insert into buckets (group_id, name, description, created_by) values ($1, '2024 Oscar Challenge', 'Regression', $2) returning id`,
       [g.rows[0].id, owner],
     );
     contestId = c.rows[0].id;
@@ -48,7 +48,7 @@ before(async () => {
     const catIds = new Map<string, string>();
     for (const [i, cat] of fixture.categories.entries()) {
       const r = await tx.query<{ id: string }>(
-        `insert into contest_categories (contest_id, name, weight, sort_order) values ($1, $2, $3, $4) returning id`,
+        `insert into bucket_categories (bucket_id, name, weight, sort_order) values ($1, $2, $3, $4) returning id`,
         [contestId, cat.name, cat.weight, i],
       );
       catIds.set(cat.name, r.rows[0].id);
@@ -56,13 +56,13 @@ before(async () => {
     for (const [i, m] of fixture.movies.entries()) {
       const movie = await tx.query<{ upsert_movie: string }>(`select upsert_movie($1, $2, 2023, null, null)`, [i + 1, m.title]);
       const cm = await tx.query<{ id: string }>(
-        `insert into contest_movies (contest_id, movie_id, flat_points) values ($1, $2, $3) returning id`,
+        `insert into bucket_items (bucket_id, item_id, flat_points) values ($1, $2, $3) returning id`,
           // Extras rely on the contest's extra_points (0.5) rather than a per-movie override.
         [contestId, movie.rows[0].upsert_movie, m.flat_points === 0.5 || !m.flat_points ? null : m.flat_points],
       );
       for (const n of m.nominations) {
         for (let k = 0; k < n.count; k++) {
-          await tx.query(`insert into nominations (category_id, contest_movie_id) values ($1, $2)`, [catIds.get(n.category), cm.rows[0].id]);
+          await tx.query(`insert into nominations (category_id, bucket_item_id) values ($1, $2)`, [catIds.get(n.category), cm.rows[0].id]);
         }
       }
     }
@@ -76,12 +76,12 @@ before(async () => {
   });
 
   const movieIds = new Map(
-    (await db.query<{ id: string; title: string }>(`select id, title from movies`)).rows.map((r) => [r.title, r.id]),
+    (await db.query<{ id: string; title: string }>(`select id, title from items`)).rows.map((r) => [r.title, r.id]),
   );
   for (const c of contestants) {
     await asUser(db, userIds.get(c.name)!, async (tx) => {
       for (const title of c.seen) {
-        await tx.query(`insert into watch_logs (user_id, movie_id) values ($1, $2)`, [userIds.get(c.name), movieIds.get(title)]);
+        await tx.query(`insert into activity_logs (user_id, item_id) values ($1, $2)`, [userIds.get(c.name), movieIds.get(title)]);
       }
     });
   }
@@ -89,7 +89,7 @@ before(async () => {
 
 test('movie points match the Point System sheet', async () => {
   const { rows } = await db.query<{ title: string; points: string }>(
-    `select m.title, p.points from contest_movie_points p join movies m on m.id = p.movie_id where p.contest_id = $1`,
+    `select m.title, p.points from bucket_item_points p join items m on m.id = p.item_id where p.bucket_id = $1`,
     [contestId],
   );
   const got = new Map(rows.map((r) => [r.title, Number(r.points)]));
@@ -102,28 +102,28 @@ test('movie points match the Point System sheet', async () => {
 test('nominations replace extra points instead of adding to them', async () => {
   // Barbie as a precursor-show "extra" (flat 0.5) that then got Oscar nominations.
   await db.query(
-    `update contest_movies set flat_points = 0.5 where contest_id = $1 and movie_id = (select id from movies where title = 'Barbie')`,
+    `update bucket_items set flat_points = 0.5 where bucket_id = $1 and item_id = (select id from items where title = 'Barbie')`,
     [contestId],
   );
   const { rows } = await db.query<{ points: string }>(
-    `select p.points from contest_movie_points p join movies m on m.id = p.movie_id where p.contest_id = $1 and m.title = 'Barbie'`,
+    `select p.points from bucket_item_points p join items m on m.id = p.item_id where p.bucket_id = $1 and m.title = 'Barbie'`,
     [contestId],
   );
   assert.equal(Number(rows[0].points), 14);
   // Changing the contest-wide extra value moves every un-nominated movie without an override.
-  await db.query(`update contests set extra_points = 1 where id = $1`, [contestId]);
+  await db.query(`update buckets set extra_points = 1 where id = $1`, [contestId]);
   const extra = await db.query<{ points: string }>(
-    `select p.points from contest_movie_points p join movies m on m.id = p.movie_id where p.contest_id = $1 and m.title = 'Saltburn'`,
+    `select p.points from bucket_item_points p join items m on m.id = p.item_id where p.bucket_id = $1 and m.title = 'Saltburn'`,
     [contestId],
   );
   assert.equal(Number(extra.rows[0].points), 1);
-  await db.query(`update contests set extra_points = 0.5 where id = $1`, [contestId]);
+  await db.query(`update buckets set extra_points = 0.5 where id = $1`, [contestId]);
 });
 
 test('leaderboard reproduces contestant movie points and ranks', { skip: !contestants.length && 'private/oscars-2024-contestants.json not present' }, async () => {
   const rows = await asUser(db, userIds.get('Kris J.')!, async (tx) =>
     (await tx.query<{ display_name: string; points: string; rank: number }>(
-      `select display_name, points, rank from contest_leaderboard where contest_id = $1 order by rank`,
+      `select display_name, points, rank from bucket_leaderboard where bucket_id = $1 order by rank`,
       [contestId],
     )).rows,
   );

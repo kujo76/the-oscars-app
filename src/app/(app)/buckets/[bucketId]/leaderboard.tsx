@@ -2,16 +2,16 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { Text, View } from 'react-native';
 import { Body, Card, Empty, ErrorText, Loading, Screen, styles, useTheme } from '@/components/ui';
-import { useContest, useLeaderboard } from '@/lib/api';
+import { useBucket, useLeaderboard } from '@/lib/api';
 import { useUserId } from '@/lib/auth';
 import { formatPoints } from '@/lib/format';
 
 export default function Leaderboard() {
-  const { contestId } = useLocalSearchParams<{ contestId: string }>();
+  const { bucketId } = useLocalSearchParams<{ bucketId: string }>();
   const t = useTheme();
   const userId = useUserId();
-  const contest = useContest(contestId);
-  const board = useLeaderboard(contestId);
+  const contest = useBucket(bucketId);
+  const board = useLeaderboard(bucketId);
 
   return (
     <Screen>
@@ -31,7 +31,7 @@ export default function Leaderboard() {
               )}
               <View style={{ flex: 1 }}>
                 <Body style={{ fontWeight: '600' }}>{r.display_name}</Body>
-                <Body muted style={{ fontSize: 13 }}>{r.movies_seen} movies</Body>
+                <Body muted style={{ fontSize: 13 }}>{r.items_done} movies</Body>
               </View>
               <Text style={{ fontSize: 20, fontWeight: '800', color: t.text }}>{formatPoints(r.points)}</Text>
             </View>

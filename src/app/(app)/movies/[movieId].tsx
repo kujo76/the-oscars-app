@@ -3,16 +3,16 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { StarRating } from '@/components/StarRating';
 import { Body, Button, Card, Empty, ErrorText, Field, Heading, Loading, Poster, Screen, styles } from '@/components/ui';
-import { useMovie, useMovieWatchLogs, useSaveReview, useToggleWatched } from '@/lib/api';
+import { useItem, useItemActivity, useSaveReview, useToggleDone } from '@/lib/api';
 import { useUserId } from '@/lib/auth';
 
 export default function MovieDetail() {
   const { movieId } = useLocalSearchParams<{ movieId: string }>();
   const userId = useUserId();
-  const movie = useMovie(movieId);
-  const logs = useMovieWatchLogs(movieId);
+  const movie = useItem(movieId);
+  const logs = useItemActivity(movieId);
   const save = useSaveReview();
-  const toggle = useToggleWatched();
+  const toggle = useToggleDone();
 
   const mine = logs.data?.find((l) => l.user_id === userId);
   const others = logs.data?.filter((l) => l.user_id !== userId) ?? [];
@@ -48,7 +48,7 @@ export default function MovieDetail() {
         title={mine ? '✓ Seen — tap to undo' : 'Mark as seen'}
         variant={mine ? 'secondary' : 'primary'}
         loading={toggle.isPending}
-        onPress={() => toggle.mutate({ movieId, watched: !mine })}
+        onPress={() => toggle.mutate({ itemId: movieId, watched: !mine })}
       />
 
       <Heading>Your rating & review</Heading>
@@ -64,12 +64,12 @@ export default function MovieDetail() {
         title={saved && !dirty ? 'Saved' : mine ? 'Save' : 'Save (also marks as seen)'}
         disabled={!dirty}
         loading={save.isPending}
-        onPress={() => save.mutate({ movieId, rating, review }, { onSuccess: () => setSaved(true) })}
+        onPress={() => save.mutate({ itemId: movieId, rating, review }, { onSuccess: () => setSaved(true) })}
       />
 
-      <Heading>From your groups</Heading>
+      <Heading>From people you share with</Heading>
       {logs.isLoading ? <Loading /> : null}
-      {others.length === 0 ? <Empty>No one else in your groups has logged this yet.</Empty> : null}
+      {others.length === 0 ? <Empty>No one you share groups or buckets with has logged this yet.</Empty> : null}
       {others.map((l) => (
         <Card key={l.id}>
           <View style={[styles.row, { justifyContent: 'space-between' }]}>

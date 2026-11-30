@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { MATCH_STATUS as STATUS, MatchRow, type MatchConfidence } from '@/components/MatchRow';
 import { Body, Button, Card, ErrorText, Field, Heading, Loading, Screen, styles } from '@/components/ui';
-import { resolveTitles, useBulkAddMovies, useContest, useContestMovies } from '@/lib/api';
+import { resolveTitles, useBulkAddMovies, useBucket, useBucketItems } from '@/lib/api';
 import { parseTitleList, titleVariants, type TitleLine } from '@/lib/importParsing';
 import type { TmdbResult } from '@/lib/types';
 
@@ -12,10 +12,10 @@ type Row = TitleLine & { options: TmdbResult[]; chosen: TmdbResult | null; confi
 
 /** Paste a list of titles (e.g. an award show's nominees) and add them all to the contest. */
 export default function ImportMovies() {
-  const { contestId } = useLocalSearchParams<{ contestId: string }>();
-  const contest = useContest(contestId);
-  const movies = useContestMovies(contestId);
-  const bulkAdd = useBulkAddMovies(contestId);
+  const { bucketId } = useLocalSearchParams<{ bucketId: string }>();
+  const contest = useBucket(bucketId);
+  const movies = useBucketItems(bucketId);
+  const bulkAdd = useBulkAddMovies(bucketId);
 
   const [text, setText] = useState('');
   const [source, setSource] = useState('');
@@ -25,7 +25,7 @@ export default function ImportMovies() {
   const [error, setError] = useState<unknown>(null);
   const [done, setDone] = useState<{ added: number; total: number } | null>(null);
 
-  const inContest = useMemo(() => new Set(movies.data?.map((m) => m.movie.tmdb_id)), [movies.data]);
+  const inContest = useMemo(() => new Set(movies.data?.map((m) => m.item.tmdb_id)), [movies.data]);
   const lines = useMemo(() => {
     const year = /^\d{4}$/.test(yearText.trim()) ? Number(yearText) : null;
     return parseTitleList(text).map((l) => ({ ...l, year: l.year ?? year }));
@@ -125,9 +125,11 @@ export default function ImportMovies() {
     <Screen>
       <Stack.Screen options={{ title: 'Paste a list of movies' }} />
       <Body muted>
-        Paste titles, one per line, e.g. an award show's nominees copied from a news article. Bullets and numbering are
-        ignored; add a year in parentheses to help with remakes, e.g. “Nosferatu (2024)”. New movies are worth{' '}
-        {contest.data?.extra_points ?? 0.5} points until they're nominated in one of your categories.
+        Paste titles, one per line, e.g. a list from an article or an award show's nominees. Bullets and numbering are
+        ignored; add a year in parentheses to help with remakes, e.g. “Nosferatu (2024)”.
+        {contest.data?.scoring_enabled
+          ? ` New movies are worth ${contest.data.extra_points} points until they're nominated in one of your categories.`
+          : ''}
       </Body>
       <Field
         label="Source (optional)"

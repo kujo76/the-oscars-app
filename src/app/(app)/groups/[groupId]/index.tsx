@@ -1,12 +1,12 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { Body, Button, Card, Empty, ErrorText, Heading, Loading, Screen } from '@/components/ui';
-import { useGroup, useGroupContests, useGroupMembers, useMyRole } from '@/lib/api';
+import { useGroup, useGroupBuckets, useGroupMembers, useMyRole } from '@/lib/api';
 
 export default function GroupHome() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
   const group = useGroup(groupId);
-  const contests = useGroupContests(groupId);
+  const contests = useGroupBuckets(groupId);
   const members = useGroupMembers(groupId);
   const role = useMyRole(groupId);
   const isAdmin = role === 'owner' || role === 'admin';
@@ -29,7 +29,7 @@ export default function GroupHome() {
 
       <Heading
         right={
-          <Button title="Create contest" small onPress={() => router.push({ pathname: '/contests/new', params: { groupId } })} />
+          <Button title="Create contest" small onPress={() => router.push({ pathname: '/buckets/new', params: { groupId } })} />
         }
       >
         Contests
@@ -39,7 +39,7 @@ export default function GroupHome() {
       {contests.data?.length === 0 ? <Empty>No contests yet.</Empty> : null}
       <View style={{ gap: 10 }}>
         {contests.data?.map((c) => (
-          <Card key={c.id} onPress={() => router.push({ pathname: '/contests/[contestId]', params: { contestId: c.id } })}>
+          <Card key={c.id} onPress={() => router.push({ pathname: '/buckets/[bucketId]', params: { bucketId: c.id } })}>
             <Heading>{c.name}</Heading>
             <Body muted>{c.description}</Body>
           </Card>

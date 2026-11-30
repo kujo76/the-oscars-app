@@ -75,25 +75,27 @@ Guiding principles:
 Remaining before the 2027 contest: TMDB attribution notice; deploy (hosted Supabase project and
 static hosting on noveltybuckets.com); Google OAuth credentials; Resend domain for invite email.
 
-## Phase 2 — Buckets (next)
+## Phase 2 — Buckets (in progress)
 
-- Generalize **movies → items** with a **novelty** type (movie, custom), and **watch logs →
-  activity logs**, before more real data accumulates
-- **Buckets** owned by a person or group, with members (own status) and managers (edit the
-  list); invites reuse the existing email/link flow; private by default
-- **Contests become buckets with scoring on**: existing contests migrate to group-owned buckets
-  with their categories, nominations and extras intact (the scoring tests must still pass)
-- Homepage: **Your buckets** (Create a bucket: choose a novelty and name it; Fill a bucket: open
-  one) and **Your groups**
-- Movie buckets: TMDB search and paste-a-list to add films, check off as seen, progress
-  ("12 of 100 seen"); the same by-points / by-category views when scoring is on
-- Custom buckets: free-text items with check-offs
-- **Clone a bucket** (optionally with its scoring) into a new bucket owned by you or a group
-- Suggested buckets: Best Picture Winners (from Wikidata: all 98 winners have TMDB IDs) and
-  AFI 100 (2007) (from Wikipedia, matched to TMDB), stored as reviewed data in `data/`; the
-  winners list is updated yearly
-- UI wording: "What kind of bucket?" (Movies / Custom) on the create screen; "Novelty" stays in
-  the app's voice
+Done (steps 1–2, 2026-11-30):
+- [x] **Data model reshaped**: movies → `items` (novelty: movie or custom), watch logs →
+  `activity_logs`, contests → `buckets` owned by a person or a group, with `bucket_members`
+  (manager/member) and `scoring_enabled`. Existing contests migrated intact as group-owned
+  movie buckets with scoring on (verified: identical points and leaderboards).
+- [x] **Personal buckets**: homepage with Your buckets (progress per bucket) and Your groups;
+  Create a bucket ("What kind of bucket?" Movies or Custom, name, optional description); movie
+  buckets filled by search or paste-a-list; custom buckets with quick-add (one or many lines);
+  check-offs and progress ("1 of 3 seen" / "1 of 2 done"); edit list, rename, delete.
+
+Next:
+- [ ] **3. Sharing**: invite people to a personal bucket (email/link, reusing the group invite
+  flow); member vs manager roles in the UI; see members' progress on a shared bucket
+- [ ] **4. Scoring on any bucket**: "Turn on scoring" for a personal bucket (categories,
+  weights, extras, imports, leaderboard), not only group contests
+- [ ] **5. Clone a bucket** (optionally with its scoring) into a bucket owned by you or a group
+- [ ] **6. Suggested buckets**: Best Picture Winners (Wikidata: 98 winners with TMDB IDs) and
+  AFI 100 (2007) (Wikipedia, matched to TMDB), reviewed once and stored in `data/`; "Start from
+  a suggested bucket" clones one
 
 ## Phase 3 — Contest season polish
 

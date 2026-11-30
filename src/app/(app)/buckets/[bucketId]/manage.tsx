@@ -18,47 +18,58 @@ import {
   useTheme,
 } from '@/components/ui';
 import {
-  useAddMovieToContest,
+  useAddCustomItems,
+  useAddMovieToBucket,
+  useDeleteBucket,
   useAddNomination,
-  useCanManageContest,
+  useCanManageBucket,
   useCategories,
-  useContest,
-  useContestMovies,
+  useBucket,
+  useBucketItems,
   useDeleteCategory,
   useAddCategories,
   useDeleteNomination,
   useNominations,
   useUpdateNomination,
-  useRemoveContestMovie,
+  useRemoveBucketItem,
   useSaveCategory,
   useTmdbSearch,
-  useUpdateContest,
-  useUpdateContestMovie,
+  useUpdateBucket,
+  useUpdateBucketItem,
 } from '@/lib/api';
 import { formatPoints } from '@/lib/format';
 import { OSCAR_CATEGORIES } from '@/lib/oscarTemplate';
-import type { Category, Contest, ContestMovie, Nomination, TmdbResult } from '@/lib/types';
+import type { Bucket, Category, BucketItem, Nomination, TmdbResult } from '@/lib/types';
 
-type Tab = 'movies' | 'categories';
+type Tab = 'items' | 'categories' | 'details';
 
-export default function ManageContest() {
-  const { contestId } = useLocalSearchParams<{ contestId: string }>();
-  const contest = useContest(contestId);
-  const canManage = useCanManageContest(contest.data);
-  const [tab, setTab] = useState<Tab>('movies');
+/** Edit a bucket: its items, its scoring (contests only), and its name, or delete it. */
+export default function ManageBucket() {
+  const { bucketId } = useLocalSearchParams<{ bucketId: string }>();
+  const bucket = useBucket(bucketId);
+  const canManage = useCanManageBucket(bucket.data);
+  const [tab, setTab] = useState<Tab>('items');
 
-  if (contest.isLoading) return <Loading />;
-  if (!contest.data) return <Screen><ErrorText error={contest.error ?? 'Contest not found'} /></Screen>;
+  if (bucket.isLoading) return <Loading />;
+  if (!bucket.data) return <Screen><ErrorText error={bucket.error ?? 'Bucket not found'} /></Screen>;
+  const b = bucket.data;
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: `Manage · ${contest.data.name}` }} />
-      {!canManage ? <Body muted>Only the contest creator and group admins can make changes.</Body> : null}
+      <Stack.Screen options={{ title: `${b.scoring_enabled ? 'Manage' : 'Edit'} · ${b.name}` }} />
+      {!canManage ? <Body muted>Only this bucket's managers can make changes.</Body> : null}
       <View style={[styles.row, { gap: 8 }]}>
-        <Pill label="Movies" active={tab === 'movies'} onPress={() => setTab('movies')} />
-        <Pill label="Categories" active={tab === 'categories'} onPress={() => setTab('categories')} />
+        <Pill label={b.novelty === 'movie' ? 'Movies' : 'Items'} active={tab === 'items'} onPress={() => setTab('items')} />
+        {b.scoring_enabled ? <Pill label="Categories" active={tab === 'categories'} onPress={() => setTab('categories')} /> : null}
+        <Pill label="Details" active={tab === 'details'} onPress={() => setTab('details')} />
       </View>
-      {tab === 'movies' ? <MoviesTab contest={contest.data} /> : <CategoriesTab contest={contest.data} />}
+      {tab === 'items' ? (
+        b.novelty === 'movie' ? <MoviesTab contest={b} /> : <CustomItemsTab bucket={b} />
+      ) : tab === 'categories' ? (
+        <CategoriesTab contest={b} />
+      ) : (
+        <DetailsTab bucket={b} />
+      )}
     </Screen>
   );
 }
@@ -72,17 +83,17 @@ function useDebounced<T>(value: T, ms: number) {
   return v;
 }
 
-function MoviesTab({ contest }: { contest: Contest }) {
+function MoviesTab({ contest }: { contest: Bucket }) {
   const [query, setQuery] = useState('');
   const debounced = useDebounced(query, 350);
   const search = useTmdbSearch(debounced);
-  const movies = useContestMovies(contest.id);
-  const add = useAddMovieToContest(contest.id);
-  const remove = useRemoveContestMovie(contest.id);
+  const movies = useBucketItems(contest.id);
+  const add = useAddMovieToBucket(contest.id);
+  const remove = useRemoveBucketItem(contest.id);
   const [pending, setPending] = useState<TmdbResult | null>(null);
-  const [toRemove, setToRemove] = useState<ContestMovie | null>(null);
+  const [toRemove, setToRemove] = useState<BucketItem | null>(null);
 
-  const addedTmdbIds = useMemo(() => new Set(movies.data?.map((m) => m.movie.tmdb_id)), [movies.data]);
+  const addedTmdbIds = useMemo(() => new Set(movies.data?.map((m) => m.item.tmdb_id)), [movies.data]);
 
   return (
     <>
@@ -91,7 +102,7 @@ function MoviesTab({ contest }: { contest: Contest }) {
         <Button
           title="Paste a list of movies"
           variant="secondary"
-          onPress={() => router.push({ pathname: '/contests/[contestId]/import-movies', params: { contestId: contest.id } })}
+          onPress={() => router.push({ pathname: '/buckets/[bucketId]/import-movies', params: { bucketId: contest.id } })}
         />
       </Card>
       <Field
@@ -123,18 +134,22 @@ function MoviesTab({ contest }: { contest: Contest }) {
         </View>
       ) : null}
 
-      <Heading>In this contest ({movies.data?.length ?? 0})</Heading>
-      <ExtraPointsSetting contest={contest} />
+      <Heading>In this {contest.scoring_enabled ? 'contest' : 'bucket'} ({movies.data?.length ?? 0})</Heading>
+      {contest.scoring_enabled ? <ExtraPointsSetting contest={contest} /> : null}
       {movies.isLoading ? <Loading /> : null}
       {movies.data?.length === 0 ? <Empty>Search above to add movies.</Empty> : null}
       {movies.data?.map((m) => (
-        <ContestMovieRow key={m.contest_movie_id} movie={m} contest={contest} onRemove={() => setToRemove(m)} />
+        <BucketItemRow key={m.bucket_item_id} movie={m} contest={contest} onRemove={() => setToRemove(m)} />
       ))}
 
       <ConfirmDialog
         visible={!!pending}
         title="Add movie?"
-        message={pending ? `Add ${pending.title}${pending.release_year ? ` (${pending.release_year})` : ''} to the ${contest.name} contest?` : ''}
+        message={
+          pending
+            ? `Add ${pending.title}${pending.release_year ? ` (${pending.release_year})` : ''} to ${contest.scoring_enabled ? `the ${contest.name} contest` : `“${contest.name}”`}?`
+            : ''
+        }
         confirmLabel="Add"
         loading={add.isPending}
         onCancel={() => setPending(null)}
@@ -143,19 +158,21 @@ function MoviesTab({ contest }: { contest: Contest }) {
       <ConfirmDialog
         visible={!!toRemove}
         title="Remove movie?"
-        message={toRemove ? `Remove ${toRemove.movie.title} and its nominations from ${contest.name}?` : ''}
+        message={
+          toRemove ? `Remove ${toRemove.item.title}${contest.scoring_enabled ? ' and its nominations' : ''} from ${contest.name}?` : ''
+        }
         confirmLabel="Remove"
         destructive
         loading={remove.isPending}
         onCancel={() => setToRemove(null)}
-        onConfirm={() => toRemove && remove.mutate(toRemove.contest_movie_id, { onSettled: () => setToRemove(null) })}
+        onConfirm={() => toRemove && remove.mutate(toRemove.bucket_item_id, { onSettled: () => setToRemove(null) })}
       />
     </>
   );
 }
 
-function ContestMovieRow({ movie, contest, onRemove }: { movie: ContestMovie; contest: Contest; onRemove: () => void }) {
-  const update = useUpdateContestMovie(contest.id);
+function BucketItemRow({ movie, contest, onRemove }: { movie: BucketItem; contest: Bucket; onRemove: () => void }) {
+  const update = useUpdateBucketItem(contest.id);
   const asText = (v: number | null) => (v == null ? '' : String(v));
   const [flat, setFlat] = useState(asText(movie.flat_points));
   useEffect(() => setFlat(asText(movie.flat_points)), [movie.flat_points]);
@@ -165,26 +182,30 @@ function ContestMovieRow({ movie, contest, onRemove }: { movie: ContestMovie; co
   const commit = () => {
     const next = flat.trim() === '' ? null : Number(flat);
     if (next !== null && Number.isNaN(next)) return setFlat(asText(movie.flat_points));
-    if (next !== movie.flat_points) update.mutate({ contestMovieId: movie.contest_movie_id, flatPoints: next });
+    if (next !== movie.flat_points) update.mutate({ bucketItemId: movie.bucket_item_id, flatPoints: next });
   };
 
   return (
     <Card style={{ padding: 10 }}>
       <View style={styles.row}>
-        <Poster path={movie.movie.poster_path} size={36} />
+        <Poster path={movie.item.poster_path} size={36} />
         <View style={{ flex: 1 }}>
-          <Body style={{ fontWeight: '600' }}>{movie.movie.title}</Body>
-          <Body muted style={{ fontSize: 13 }}>
-            {formatPoints(movie.points)} pts ·{' '}
-            {nominated
-              ? `${movie.nomination_count} nomination${movie.nomination_count === 1 ? '' : 's'}`
-              : movie.flat_points == null
-                ? 'extra'
-                : 'extra (custom)'}
-          </Body>
+          <Body style={{ fontWeight: '600' }}>{movie.item.title}</Body>
+          {contest.scoring_enabled ? (
+            <Body muted style={{ fontSize: 13 }}>
+              {formatPoints(movie.points)} pts ·{' '}
+              {nominated
+                ? `${movie.nomination_count} nomination${movie.nomination_count === 1 ? '' : 's'}`
+                : movie.flat_points == null
+                  ? 'extra'
+                  : 'extra (custom)'}
+            </Body>
+          ) : movie.item.release_year ? (
+            <Body muted style={{ fontSize: 13 }}>{movie.item.release_year}</Body>
+          ) : null}
           {movie.sources.length ? <Body muted style={{ fontSize: 12 }}>{movie.sources.join(' · ')}</Body> : null}
         </View>
-        {!nominated ? (
+        {contest.scoring_enabled && !nominated ? (
           <View style={{ width: 72 }}>
             <Field
               value={flat}
@@ -204,8 +225,8 @@ function ContestMovieRow({ movie, contest, onRemove }: { movie: ContestMovie; co
   );
 }
 
-function ExtraPointsSetting({ contest }: { contest: Contest }) {
-  const update = useUpdateContest(contest.id);
+function ExtraPointsSetting({ contest }: { contest: Bucket }) {
+  const update = useUpdateBucket(contest.id);
   const [value, setValue] = useState(String(contest.extra_points));
   useEffect(() => setValue(String(contest.extra_points)), [contest.extra_points]);
   const parsed = Number(value);
@@ -230,7 +251,7 @@ function ExtraPointsSetting({ contest }: { contest: Contest }) {
   );
 }
 
-function CategoriesTab({ contest }: { contest: Contest }) {
+function CategoriesTab({ contest }: { contest: Bucket }) {
   const categories = useCategories(contest.id);
   const save = useSaveCategory(contest.id);
   const addMany = useAddCategories(contest.id);
@@ -250,7 +271,7 @@ function CategoriesTab({ contest }: { contest: Contest }) {
           <Button
             title="Import nominations"
             variant="secondary"
-            onPress={() => router.push({ pathname: '/contests/[contestId]/import-nominations', params: { contestId: contest.id } })}
+            onPress={() => router.push({ pathname: '/buckets/[bucketId]/import-nominations', params: { bucketId: contest.id } })}
           />
         </Card>
       ) : null}
@@ -289,9 +310,9 @@ function CategoriesTab({ contest }: { contest: Contest }) {
   );
 }
 
-function CategoryCard({ category, contest }: { category: Category; contest: Contest }) {
+function CategoryCard({ category, contest }: { category: Category; contest: Bucket }) {
   const t = useTheme();
-  const movies = useContestMovies(contest.id);
+  const movies = useBucketItems(contest.id);
   const nominations = useNominations(contest.id);
   const save = useSaveCategory(contest.id);
   const del = useDeleteCategory(contest.id);
@@ -305,7 +326,7 @@ function CategoryCard({ category, contest }: { category: Category; contest: Cont
   useEffect(() => setWeight(String(category.weight)), [category.weight]);
 
   const noms = nominations.data?.filter((n) => n.category_id === category.id) ?? [];
-  const movieByCm = new Map(movies.data?.map((m) => [m.contest_movie_id, m]));
+  const movieByCm = new Map(movies.data?.map((m) => [m.bucket_item_id, m]));
 
   return (
     <Card>
@@ -334,8 +355,8 @@ function CategoryCard({ category, contest }: { category: Category; contest: Cont
             <NominationRow
               key={n.id}
               nomination={n}
-              movie={movieByCm.get(n.contest_movie_id)}
-              contestId={contest.id}
+              movie={movieByCm.get(n.bucket_item_id)}
+              bucketId={contest.id}
               onRemove={() => delNom.mutate(n.id)}
             />
           ))}
@@ -357,19 +378,19 @@ function CategoryCard({ category, contest }: { category: Category; contest: Cont
           {movies.data?.length === 0 ? <Empty>Add movies on the Movies tab first.</Empty> : null}
           {movies.data?.map((m) => (
             <Pressable
-              key={m.contest_movie_id}
+              key={m.bucket_item_id}
               onPress={() =>
                 addNom.mutate(
-                  { categoryId: category.id, contestMovieId: m.contest_movie_id, nomineeLabel: label },
+                  { categoryId: category.id, bucketItemId: m.bucket_item_id, nomineeLabel: label },
                   { onSuccess: () => setLabel('') },
                 )
               }
               style={({ pressed }) => [styles.row, { paddingVertical: 8, opacity: pressed ? 0.6 : 1, borderBottomWidth: 1, borderColor: t.border }]}
             >
-              <Poster path={m.movie.poster_path} size={28} />
-              <Body style={{ flex: 1 }}>{m.movie.title}</Body>
+              <Poster path={m.item.poster_path} size={28} />
+              <Body style={{ flex: 1 }}>{m.item.title}</Body>
               <Body muted>
-                {noms.filter((n) => n.contest_movie_id === m.contest_movie_id).length ? '✓' : '+'}
+                {noms.filter((n) => n.bucket_item_id === m.bucket_item_id).length ? '✓' : '+'}
               </Body>
             </Pressable>
           ))}
@@ -393,16 +414,16 @@ function CategoryCard({ category, contest }: { category: Category; contest: Cont
 function NominationRow({
   nomination,
   movie,
-  contestId,
+  bucketId,
   onRemove,
 }: {
   nomination: Nomination;
-  movie: ContestMovie | undefined;
-  contestId: string;
+  movie: BucketItem | undefined;
+  bucketId: string;
   onRemove: () => void;
 }) {
   const t = useTheme();
-  const update = useUpdateNomination(contestId);
+  const update = useUpdateNomination(bucketId);
   const [label, setLabel] = useState(nomination.nominee_label ?? '');
   useEffect(() => setLabel(nomination.nominee_label ?? ''), [nomination.nominee_label]);
   const commit = () => {
@@ -412,11 +433,11 @@ function NominationRow({
   return (
     <View style={{ gap: 4, paddingVertical: 6, borderTopWidth: 1, borderColor: t.border }}>
       <View style={styles.row}>
-        <Poster path={movie?.movie.poster_path} size={32} />
+        <Poster path={movie?.item.poster_path} size={32} />
         <View style={{ flex: 1, gap: 4 }}>
           <Body style={{ fontWeight: '600' }}>
-            {movie?.movie.title ?? '…'}
-            {movie?.movie.release_year ? <Body muted style={{ fontSize: 13 }}> ({movie.movie.release_year})</Body> : null}
+            {movie?.item.title ?? '…'}
+            {movie?.item.release_year ? <Body muted style={{ fontSize: 13 }}> ({movie.item.release_year})</Body> : null}
           </Body>
           <Field
             value={label}
@@ -424,7 +445,7 @@ function NominationRow({
             onBlur={commit}
             onSubmitEditing={commit}
             placeholder="Detail, e.g. nominee, song or country (optional)"
-            accessibilityLabel={`Nomination detail for ${movie?.movie.title ?? 'movie'}`}
+            accessibilityLabel={`Nomination detail for ${movie?.item.title ?? 'movie'}`}
             style={{ paddingVertical: 6, fontSize: 14 }}
           />
         </View>
@@ -433,5 +454,98 @@ function NominationRow({
       {update.isPending ? <Body muted style={{ fontSize: 12 }}>Saving…</Body> : null}
       <ErrorText error={update.error} />
     </View>
+  );
+}
+
+/** Custom buckets: add free-text items (one per line) and remove them. */
+function CustomItemsTab({ bucket }: { bucket: Bucket }) {
+  const items = useBucketItems(bucket.id, 'added');
+  const add = useAddCustomItems(bucket.id);
+  const remove = useRemoveBucketItem(bucket.id);
+  const [text, setText] = useState('');
+  const titles = text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  return (
+    <>
+      <Field
+        label="Add items (one per line)"
+        value={text}
+        onChangeText={setText}
+        multiline
+        placeholder={'e.g.\nSee the northern lights\nLearn to make pasta'}
+      />
+      <Button
+        title={titles.length > 1 ? `Add ${titles.length} items` : 'Add item'}
+        disabled={!titles.length}
+        loading={add.isPending}
+        onPress={() => add.mutate(titles, { onSuccess: () => setText('') })}
+      />
+      <ErrorText error={add.error ?? remove.error} />
+      <Heading>In this bucket ({items.data?.length ?? 0})</Heading>
+      {items.isLoading ? <Loading /> : null}
+      {items.data?.map((m) => (
+        <Card key={m.bucket_item_id} style={{ padding: 10 }}>
+          <View style={styles.row}>
+            <Body style={{ flex: 1 }}>{m.item.title}</Body>
+            <Button small variant="ghost" title="✕" onPress={() => remove.mutate(m.bucket_item_id)} />
+          </View>
+        </Card>
+      ))}
+    </>
+  );
+}
+
+/** Rename the bucket, edit its description, or delete it. */
+function DetailsTab({ bucket }: { bucket: Bucket }) {
+  const update = useUpdateBucket(bucket.id);
+  const del = useDeleteBucket();
+  const [name, setName] = useState(bucket.name);
+  const [description, setDescription] = useState(bucket.description ?? '');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  useEffect(() => {
+    setName(bucket.name);
+    setDescription(bucket.description ?? '');
+  }, [bucket.name, bucket.description]);
+  const dirty = name.trim() !== bucket.name || description.trim() !== (bucket.description ?? '');
+
+  return (
+    <>
+      <Field label="Name" value={name} onChangeText={setName} />
+      <Field label="Description (optional)" value={description} onChangeText={setDescription} multiline />
+      <ErrorText error={update.error} />
+      <Button
+        title="Save details"
+        disabled={!dirty || !name.trim()}
+        loading={update.isPending}
+        onPress={() => update.mutate({ name: name.trim(), description: description.trim() || null })}
+      />
+      <Card>
+        <Body style={{ fontWeight: '600' }}>Delete this bucket</Body>
+        <Body muted style={{ fontSize: 13 }}>
+          Removes the list{bucket.scoring_enabled ? ', its categories, nominations and leaderboard' : ''}. Everyone's seen/done
+          history for movies is kept.
+        </Body>
+        <Button title="Delete bucket" variant="danger" onPress={() => setConfirmDelete(true)} />
+      </Card>
+      <ErrorText error={del.error} />
+      <ConfirmDialog
+        visible={confirmDelete}
+        title="Delete bucket?"
+        message={`Delete “${bucket.name}”? This can't be undone.`}
+        confirmLabel="Delete"
+        destructive
+        loading={del.isPending}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() =>
+          del.mutate(bucket.id, {
+            onSuccess: () => {
+              setConfirmDelete(false);
+              router.dismissAll();
+              router.replace(bucket.group_id ? { pathname: '/groups/[groupId]', params: { groupId: bucket.group_id } } : '/');
+            },
+            onError: () => setConfirmDelete(false),
+          })
+        }
+      />
+    </>
   );
 }

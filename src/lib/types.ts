@@ -23,8 +23,12 @@ export type GroupInvite = {
   created_at: string;
 };
 
-export type Movie = {
+/** What kind of thing a bucket holds. Movies come from TMDB; custom items are free text. */
+export type Novelty = 'movie' | 'custom';
+
+export type Item = {
   id: string;
+  novelty: Novelty;
   tmdb_id: number | null;
   title: string;
   release_year: number | null;
@@ -32,53 +36,62 @@ export type Movie = {
   overview: string | null;
 };
 
-export type TmdbResult = Omit<Movie, 'id' | 'tmdb_id'> & { tmdb_id: number };
+export type TmdbResult = Omit<Item, 'id' | 'tmdb_id' | 'novelty'> & { tmdb_id: number };
 
-export type Contest = {
+/** A list owned by a person (owner_user_id) or a group (group_id). Scoring makes it a contest. */
+export type Bucket = {
   id: string;
-  group_id: string;
+  group_id: string | null;
+  owner_user_id: string | null;
+  novelty: Novelty;
   name: string;
-  description: string;
+  description: string | null;
+  scoring_enabled: boolean;
   starts_at: string | null;
   ends_at: string | null;
   status: 'draft' | 'active' | 'closed';
   created_by: string;
-  /** Points for a movie with no nominations in this contest's categories. */
+  created_at: string;
+  /** Points for an item with no nominations in this bucket's categories. */
   extra_points: number;
 };
 
-export type Category = { id: string; contest_id: string; name: string; weight: number; sort_order: number };
+export type BucketRole = 'manager' | 'member';
 
-export type ContestMovie = {
-  contest_movie_id: string;
-  contest_id: string;
-  movie_id: string;
-  /** Per-movie override of the contest's extra_points; null = use the contest value. */
+export type Category = { id: string; bucket_id: string; name: string; weight: number; sort_order: number };
+
+export type BucketItem = {
+  bucket_item_id: string;
+  bucket_id: string;
+  item_id: string;
+  /** Per-item override of the bucket's extra_points; null = use the bucket value. */
   flat_points: number | null;
   nomination_count: number;
   points: number;
-  movie: Movie;
-  /** Where the movie came from, e.g. "Golden Globes" (from bulk adds). */
+  added_at: string;
+  item: Item;
+  /** Where the item came from, e.g. "Golden Globes" (from bulk adds). */
   sources: string[];
 };
 
-export type Nomination = { id: string; category_id: string; contest_movie_id: string; nominee_label: string | null };
+export type Nomination = { id: string; category_id: string; bucket_item_id: string; nominee_label: string | null };
 
-export type WatchLog = {
+/** A person's check-off (and optional rating/review) of an item. */
+export type ActivityLog = {
   id: string;
   user_id: string;
-  movie_id: string;
+  item_id: string;
   watched_at: string;
   rating: number | null;
   review: string | null;
 };
 
 export type LeaderboardRow = {
-  contest_id: string;
+  bucket_id: string;
   user_id: string;
   display_name: string;
   avatar_url: string | null;
   points: number;
-  movies_seen: number;
+  items_done: number;
   rank: number;
 };

@@ -1,5 +1,5 @@
 // Imports the 2024 Oscar Challenge (data/oscars-2024.json) into an existing group
-// as a demo contest: categories with weights, movies matched on TMDB, nominations
+// as a demo contest (a group-owned movie bucket with scoring on): categories with weights, movies matched on TMDB, nominations
 // and flat-point extras. Contestants' watch marks are not imported (they aren't app users).
 //
 // Usage:
@@ -48,13 +48,15 @@ async function findOnTmdb(title: string) {
 const group = check(await db.from('groups').select('id, name, owner_id').eq('id', groupId).single(), 'load group');
 const contest = check(
   await db
-    .from('contests')
+    .from('buckets')
     .insert({
       group_id: group.id,
       name: '2024 Oscar Challenge (demo)',
       description: "Imported from the 2024 spreadsheet. Points per movie = the weights of each of its nominations.",
       created_by: group.owner_id,
       status: 'closed',
+      novelty: 'movie',
+      scoring_enabled: true,
     })
     .select()
     .single(),
@@ -64,8 +66,8 @@ console.log(`Created contest ${contest.id} in "${group.name}"`);
 
 const cats = check(
   await db
-    .from('contest_categories')
-    .insert(fixture.categories.map((c, i) => ({ contest_id: contest.id, name: c.name, weight: c.weight, sort_order: i + 1 })))
+    .from('bucket_categories')
+    .insert(fixture.categories.map((c, i) => ({ bucket_id: contest.id, name: c.name, weight: c.weight, sort_order: i + 1 })))
     .select('id, name'),
   'create categories',
 );
@@ -77,13 +79,13 @@ for (const m of fixture.movies) {
     ? { tmdb_id: hit.id, title: hit.title, release_year: hit.release_date ? Number(hit.release_date.slice(0, 4)) : null, poster_path: hit.poster_path, overview: hit.overview }
     : { tmdb_id: null, title: m.title, release_year: null, poster_path: null, overview: null };
   const movie = hit
-    ? check(await db.from('movies').upsert(row, { onConflict: 'tmdb_id' }).select('id').single(), `movie ${m.title}`)
-    : check(await db.from('movies').insert(row).select('id').single(), `movie ${m.title}`);
+    ? check(await db.from('items').upsert(row, { onConflict: 'tmdb_id' }).select('id').single(), `movie ${m.title}`)
+    : check(await db.from('items').insert(row).select('id').single(), `movie ${m.title}`);
   const cm = check(
-    await db.from('contest_movies').insert({ contest_id: contest.id, movie_id: movie.id, flat_points: null }).select('id').single(),
+    await db.from('bucket_items').insert({ bucket_id: contest.id, item_id: movie.id, flat_points: null }).select('id').single(),
     `contest movie ${m.title}`,
   );
-  const noms = m.nominations.flatMap((n) => Array.from({ length: n.count }, () => ({ category_id: catId.get(n.category), contest_movie_id: cm.id })));
+  const noms = m.nominations.flatMap((n) => Array.from({ length: n.count }, () => ({ category_id: catId.get(n.category), bucket_item_id: cm.id })));
   if (noms.length) {
     const { error } = await db.from('nominations').insert(noms);
     if (error) throw new Error(`nominations ${m.title}: ${error.message}`);
