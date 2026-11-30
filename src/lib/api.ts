@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useUserId } from './auth';
+import { rankResults, type Confidence, type Ranked, type Variant } from './importParsing';
 import { appUrl, supabase } from './supabase';
 import type {
   Category,
@@ -436,6 +437,40 @@ export async function searchTmdbBatch(queries: { query: string; year?: number | 
     out.push(...(data.batches as { results: TmdbResult[] }[]).map((b) => b.results));
   }
   return out;
+}
+
+export type Resolution = {
+  best: Ranked<TmdbResult> | null;
+  confidence: Confidence;
+  /** Top candidates for "more options", best first. */
+  options: Ranked<TmdbResult>[];
+};
+
+/**
+ * Finds the strongest TMDB match for each item by searching its variants in rounds:
+ * every item's first variant, then the next variant only for items without an exact
+ * match yet, and so on. Results from all searched variants are ranked together.
+ */
+export async function resolveTitles(items: { variants: Variant[] }[], year?: number | null): Promise<Resolution[]> {
+  const searched: { variant: Variant; variantIndex: number; results: TmdbResult[] }[][] = items.map(() => []);
+  const rounds = Math.max(0, ...items.map((i) => i.variants.length));
+  const isExact = (i: number) => rankResults(searched[i], year)[0]?.confidence === 'exact';
+
+  for (let round = 0; round < rounds; round++) {
+    const pending = items.map((item, i) => ({ i, v: item.variants[round] })).filter(({ i, v }) => v && !isExact(i));
+    if (!pending.length) break;
+    const queries = [...new Set(pending.map(({ v }) => v.text))];
+    const results = await searchTmdbBatch(queries.map((q) => ({ query: q, year })));
+    const byQuery = new Map(queries.map((q, k) => [q, results[k] ?? []]));
+    for (const { i, v } of pending) searched[i].push({ variant: v, variantIndex: round, results: byQuery.get(v.text)! });
+  }
+
+  return searched.map((s) => {
+    const ranked = rankResults(s, year);
+    const top = ranked[0];
+    const confidence = top?.confidence ?? 'none';
+    return { best: confidence === 'none' ? null : top, confidence, options: ranked.slice(0, 5) };
+  });
 }
 
 /** Caches TMDB results as movies (idempotent) and returns tmdb_id → movie id. */

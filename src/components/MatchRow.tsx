@@ -1,14 +1,28 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useTmdbSearch } from '@/lib/api';
+import type { Confidence } from '@/lib/importParsing';
 import type { TmdbResult } from '@/lib/types';
 import { Body, Card, Field, Poster, styles, useTheme } from './ui';
 
 export type MatchChoice = { title: string; release_year: number | null; poster_path: string | null };
 
+export type MatchTone = 'exact' | 'close' | 'none' | 'muted';
+
+/** How a row's film was found; 'picked' = the admin chose it by hand. */
+export type MatchConfidence = Confidence | 'picked';
+
+export const MATCH_STATUS: Record<MatchConfidence, { text: string; tone: MatchTone }> = {
+  exact: { text: 'Exact match', tone: 'exact' },
+  close: { text: 'Close match: check this', tone: 'close' },
+  none: { text: 'No confident match', tone: 'none' },
+  picked: { text: 'Chosen by you', tone: 'exact' },
+};
+
 /**
- * One line of a pasted list: what was typed, the film it resolved to, a status chip,
- * an include toggle, and (on tap) alternative TMDB matches to pick from.
+ * One line of a pasted list: what was typed, the film it resolved to, a color-coded
+ * status (green exact, amber close, red no confident match), an include toggle, and
+ * (on tap) the closest alternatives plus a title search.
  */
 export function MatchRow({
   source,
@@ -24,7 +38,7 @@ export function MatchRow({
   source: string;
   label?: string | null;
   chosen: MatchChoice | null;
-  status: { text: string; tone: 'ok' | 'warn' | 'muted' };
+  status: { text: string; tone: MatchTone };
   alternatives: TmdbResult[];
   included: boolean;
   onToggle: () => void;
@@ -40,11 +54,12 @@ export function MatchRow({
     return () => clearTimeout(id);
   }, [query]);
   const search = useTmdbSearch(open ? debounced : '');
-  const options = debounced.trim().length >= 2 ? (search.data ?? []).slice(0, 8) : alternatives;
-  const tone = { ok: t.success, warn: t.danger, muted: t.muted }[status.tone];
+  const searching = debounced.trim().length >= 2;
+  const options = searching ? (search.data ?? []).slice(0, 8) : alternatives.slice(0, 5);
+  const tone = { exact: t.success, close: t.warning, none: t.danger, muted: t.muted }[status.tone];
 
   return (
-    <Card style={{ padding: 10, opacity: included ? 1 : 0.55 }}>
+    <Card style={{ padding: 10, opacity: included ? 1 : 0.6, borderLeftWidth: 4, borderLeftColor: tone }}>
       <View style={styles.row}>
         <Pressable
           accessibilityRole="checkbox"
@@ -76,7 +91,7 @@ export function MatchRow({
             {chosen && chosen.title !== source && !label ? <Body muted style={{ fontSize: 13 }}>from “{source}”</Body> : null}
             <Text style={{ color: tone, fontSize: 12, fontWeight: '600' }}>
               {status.text}
-              {` · tap to ${open ? 'hide' : 'change'}`}
+              {open ? ' · tap to hide options' : ' · tap for more options'}
             </Text>
           </View>
         </Pressable>
@@ -84,8 +99,7 @@ export function MatchRow({
       </View>
       {open ? (
         <View style={{ gap: 4, marginTop: 6, paddingLeft: 36 }}>
-          <Field value={query} onChangeText={setQuery} placeholder="Search for a different title…" autoCorrect={false} />
-          {search.isFetching ? <Body muted style={{ fontSize: 13 }}>Searching…</Body> : null}
+          <Body muted style={{ fontSize: 12 }}>{searching ? 'Search results' : options.length ? 'Closest matches' : 'No close matches'}</Body>
           {options.map((m) => (
             <Pressable
               key={m.tmdb_id}
@@ -102,6 +116,9 @@ export function MatchRow({
               </Body>
             </Pressable>
           ))}
+          <Field value={query} onChangeText={setQuery} placeholder="Search by title or words…" autoCorrect={false} />
+          {search.isFetching ? <Body muted style={{ fontSize: 13 }}>Searching…</Body> : null}
+          {searching && !search.isFetching && !options.length ? <Body muted style={{ fontSize: 13 }}>No results.</Body> : null}
         </View>
       ) : null}
     </Card>

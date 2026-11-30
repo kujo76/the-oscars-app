@@ -28,6 +28,7 @@ const palette = {
     accentText: '#ffffff',
     danger: '#b3261e',
     success: '#2e7d32',
+    warning: '#a35f00',
   },
   dark: {
     bg: '#121110',
@@ -40,6 +41,7 @@ const palette = {
     accentText: '#1c1a17',
     danger: '#f2867e',
     success: '#7cc47f',
+    warning: '#f0b45a',
   },
 };
 

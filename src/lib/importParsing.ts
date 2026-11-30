@@ -34,7 +34,7 @@ export function parseTitleList(text: string): TitleLine[] {
   const seen = new Set<string>();
   const out: TitleLine[] = [];
   for (const raw of parts) {
-    let title = cleanLine(raw);
+    let title = cleanLine(titleCell(raw));
     if (!title) continue;
     let year: number | null = null;
     const m = title.match(/\s*[(\[](\d{4})[)\]]\s*$/);
@@ -50,17 +50,125 @@ export function parseTitleList(text: string): TitleLine[] {
   return out;
 }
 
-/** Of the results whose title matches exactly, the one released nearest the year hint. */
-export function pickExact<R extends { title: string; release_year: number | null }>(
-  title: string,
-  results: R[],
+/**
+ * Spreadsheet rows paste as tab-separated cells ("Hamnet⇥16⇥X⇥…"): keep the first cell
+ * that looks like a title, i.e. one containing a letter that isn't just an "x" mark.
+ */
+export function titleCell(line: string): string {
+  if (!line.includes('\t')) return line;
+  const cells = line.split('\t').map((c) => c.trim());
+  return cells.find((c) => /[a-z]/i.test(c) && !/^x$/i.test(c)) ?? '';
+}
+
+// ---------------------------------------------------------------------------
+// Fuzzy matching
+// ---------------------------------------------------------------------------
+
+/**
+ * A way of reading a pasted line as a title, tried in order:
+ * - full: the line as typed
+ * - trimmedNumbers: trailing numbers/marks removed ("Hamnet 16" → "Hamnet"); an exact match still counts as exact
+ * - trimmedWords: trailing words removed; at best a close match
+ * - reading: one interpretation of a nominee line ("Person, Film" → "Film")
+ */
+export type Variant = { text: string; kind: 'full' | 'trimmedNumbers' | 'trimmedWords' | 'reading'; label?: string | null };
+
+const MARK_TOKEN = /^(?:[\d.,½]+|x|✓|✔)$/i;
+
+/** The line, then progressively shorter versions with trailing tokens dropped. */
+export function titleVariants(text: string, max = 4): Variant[] {
+  const tokens = text.trim().split(/\s+/).filter(Boolean);
+  const out: Variant[] = [];
+  let droppedWord = false;
+  for (let n = tokens.length; n >= 1 && out.length < max; n--) {
+    if (n < tokens.length && !MARK_TOKEN.test(tokens[n])) droppedWord = true;
+    const t = tokens.slice(0, n).join(' ');
+    if (normalizeTitle(t).length < 2) break;
+    out.push({ text: t, kind: n === tokens.length ? 'full' : droppedWord ? 'trimmedWords' : 'trimmedNumbers' });
+  }
+  return out;
+}
+
+function bigrams(s: string): string[] {
+  const t = ` ${s} `;
+  return Array.from({ length: t.length - 1 }, (_, i) => t.slice(i, i + 2));
+}
+
+/** Dice coefficient over character pairs of the normalized titles (0–1). */
+export function similarity(a: string, b: string): number {
+  const x = normalizeTitle(a);
+  const y = normalizeTitle(b);
+  if (!x || !y) return 0;
+  if (x === y) return 1;
+  const counts = new Map<string, number>();
+  for (const g of bigrams(x)) counts.set(g, (counts.get(g) ?? 0) + 1);
+  let overlap = 0;
+  const by = bigrams(y);
+  for (const g of by) {
+    const c = counts.get(g);
+    if (c) {
+      overlap++;
+      counts.set(g, c - 1);
+    }
+  }
+  return (2 * overlap) / (bigrams(x).length + by.length);
+}
+
+export type Confidence = 'exact' | 'close' | 'none';
+
+export type Ranked<R> = { result: R; variant: Variant; variantIndex: number; score: number; confidence: Confidence };
+
+/** Below this, a non-exact result isn't suggested at all. */
+export const CLOSE_THRESHOLD = 0.6;
+
+function rate<R extends { title: string; release_year: number | null }>(
+  variant: Variant,
+  variantIndex: number,
+  result: R,
   year?: number | null,
-): R | undefined {
-  const n = normalizeTitle(title);
-  const exact = results.filter((r) => normalizeTitle(r.title) === n);
-  if (!year) return exact[0];
-  const dist = (r: R) => (r.release_year == null ? 99 : Math.abs(r.release_year - year));
-  return [...exact].sort((a, b) => dist(a) - dist(b))[0];
+): Ranked<R> {
+  const q = normalizeTitle(variant.text);
+  const t = normalizeTitle(result.title);
+  const exact = q === t;
+  // "War Is Over!" vs "War Is Over! Inspired by the Music of John & Yoko": the typed title is the main title.
+  const prefix = !exact && q.length >= 4 && (t.startsWith(q + ' ') || q.startsWith(t + ' '));
+  let score = exact ? 1 : Math.max(similarity(q, t), prefix ? 0.8 : 0);
+  if (year && result.release_year) {
+    const d = Math.abs(result.release_year - year);
+    score += d === 0 ? 0.06 : d === 1 ? 0.04 : d > 3 ? -0.1 : 0;
+  }
+  const confidence: Confidence =
+    exact && variant.kind !== 'trimmedWords' ? 'exact' : exact || score >= CLOSE_THRESHOLD ? 'close' : 'none';
+  return { result, variant, variantIndex, score, confidence };
+}
+
+const TIER: Record<Confidence, number> = { exact: 0, close: 1, none: 2 };
+
+/**
+ * Ranks every search result across all searched variants. Exact matches come first (earlier
+ * variants, then nearer release year), then close matches by score, then the rest.
+ */
+export function rankResults<R extends { title: string; release_year: number | null; tmdb_id: number }>(
+  searched: { variant: Variant; variantIndex: number; results: R[] }[],
+  year?: number | null,
+): Ranked<R>[] {
+  const best = new Map<number, Ranked<R>>();
+  for (const s of searched) {
+    for (const r of s.results) {
+      const rated = rate(s.variant, s.variantIndex, r, year);
+      const prev = best.get(r.tmdb_id);
+      if (!prev || compare(rated, prev) < 0) best.set(r.tmdb_id, rated);
+    }
+  }
+  return [...best.values()].sort(compare);
+}
+
+function compare<R>(a: Ranked<R>, b: Ranked<R>): number {
+  return (
+    TIER[a.confidence] - TIER[b.confidence] ||
+    (a.confidence === 'exact' ? a.variantIndex - b.variantIndex : 0) ||
+    b.score - a.score
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -214,13 +322,13 @@ export function parseNominations<C extends { id: string; name: string }>(
 
   const rawLines = text.split(/\r?\n/);
   rawLines.forEach((raw, i) => {
-    const line = cleanLine(raw);
+    const line = cleanLine(titleCell(raw));
     if (!line) {
       blockStart = true;
       return;
     }
     // Block-start headers need at least one line directly below them.
-    const nextIsContinuation = cleanLine(rawLines[i + 1] ?? '') !== '';
+    const nextIsContinuation = cleanLine(titleCell(rawLines[i + 1] ?? '')) !== '';
     const category = matchCategory(line, categories);
     const isHeader =
       !!category ||

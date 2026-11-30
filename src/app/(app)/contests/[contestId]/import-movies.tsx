@@ -1,18 +1,14 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { MatchRow } from '@/components/MatchRow';
+import { MATCH_STATUS as STATUS, MatchRow, type MatchConfidence } from '@/components/MatchRow';
 import { Body, Button, Card, ErrorText, Field, Heading, Loading, Screen, styles } from '@/components/ui';
-import { searchTmdbBatch, useBulkAddMovies, useContest, useContestMovies } from '@/lib/api';
-import { normalizeTitle, parseTitleList, pickExact, type TitleLine } from '@/lib/importParsing';
+import { resolveTitles, useBulkAddMovies, useContest, useContestMovies } from '@/lib/api';
+import { parseTitleList, titleVariants, type TitleLine } from '@/lib/importParsing';
 import type { TmdbResult } from '@/lib/types';
 
-type Row = TitleLine & { results: TmdbResult[]; chosen: TmdbResult | null; included: boolean };
+type Row = TitleLine & { options: TmdbResult[]; chosen: TmdbResult | null; confidence: MatchConfidence; included: boolean };
 
-/** Best TMDB match for a pasted title: exact title (and year, if given) first, else the top result. */
-function pick(line: TitleLine, results: TmdbResult[]): TmdbResult | null {
-  return pickExact(line.title, results, line.year) ?? results[0] ?? null;
-}
 
 /** Paste a list of titles (e.g. an award show's nominees) and add them all to the contest. */
 export default function ImportMovies() {
@@ -39,8 +35,22 @@ export default function ImportMovies() {
     setSearching(true);
     setError(null);
     try {
-      const results = await searchTmdbBatch(lines.map((l) => ({ query: l.title, year: l.year })));
-      setRows(lines.map((l, i) => ({ ...l, results: results[i], chosen: pick(l, results[i]), included: !!pick(l, results[i]) })));
+      // Lines carry their own year hint, so resolve each distinct year as a group.
+      const resolutions = new Array(lines.length);
+      for (const year of new Set(lines.map((l) => l.year))) {
+        const idx = lines.flatMap((l, i) => (l.year === year ? [i] : []));
+        const res = await resolveTitles(idx.map((i) => ({ variants: titleVariants(lines[i].title) })), year);
+        idx.forEach((i, k) => (resolutions[i] = res[k]));
+      }
+      setRows(
+        lines.map((l, i) => ({
+          ...l,
+          options: resolutions[i].options.map((o: { result: TmdbResult }) => o.result),
+          chosen: resolutions[i].best?.result ?? null,
+          confidence: resolutions[i].confidence,
+          included: resolutions[i].best !== null,
+        })),
+      );
     } catch (e) {
       setError(e);
     } finally {
@@ -73,25 +83,28 @@ export default function ImportMovies() {
     return (
       <Screen>
         <Stack.Screen options={{ title: 'Review matches' }} />
-        <Body muted>Check each match. Tap a movie to pick a different result; untick anything you don't want.</Body>
+        <Body muted>
+          Green rows are exact matches. Check the amber ones, and tap red ones to find the right movie. Untick anything you
+          don't want.
+        </Body>
+        <Body muted style={{ fontSize: 13 }}>
+          {(['exact', 'close', 'none'] as const)
+            .map((c) => `${rows.filter((r) => r.confidence === c).length} ${c === 'none' ? 'no match' : c}`)
+            .join(' · ')}
+        </Body>
         {rows.map((r, i) => (
           <MatchRow
             key={r.raw + i}
             source={r.title}
             chosen={r.chosen}
-            alternatives={r.results}
+            alternatives={r.options}
             included={r.included}
             onToggle={() => update(i, { included: !r.included })}
-            onChoose={(m) => update(i, { chosen: m, included: true })}
-            status={
-              !r.chosen
-                ? { text: 'No match found', tone: 'warn' }
-                : inContest.has(r.chosen.tmdb_id)
-                  ? { text: 'Already in contest', tone: 'muted' }
-                  : normalizeTitle(r.chosen.title) === normalizeTitle(r.title)
-                    ? { text: 'Match', tone: 'ok' }
-                    : { text: 'Closest match: check this', tone: 'warn' }
-            }
+            onChoose={(m) => update(i, { chosen: m, confidence: 'picked', included: true })}
+            status={{
+              ...STATUS[r.confidence],
+              text: STATUS[r.confidence].text + (r.chosen && inContest.has(r.chosen.tmdb_id) ? ' · already in contest' : ''),
+            }}
           />
         ))}
         <ErrorText error={bulkAdd.error} />

@@ -9,7 +9,11 @@ import {
   normalizeTitle,
   parseNominations,
   parseTitleList,
-  pickExact,
+  CLOSE_THRESHOLD,
+  rankResults,
+  similarity,
+  titleCell,
+  titleVariants,
 } from '../src/lib/importParsing.ts';
 import { OSCAR_CATEGORIES } from '../src/lib/oscarTemplate.ts';
 
@@ -100,13 +104,46 @@ Oppenheimer – Christopher Nolan`;
   ]);
 });
 
-test('prefers the exact title released nearest the year hint', () => {
-  const results = [
-    { title: 'The After', release_year: 2024 },
-    { title: 'The Morning After', release_year: 2023 },
-    { title: 'The After', release_year: 2023 },
-  ];
-  assert.equal(pickExact('The After', results, 2023)?.release_year, 2023);
-  assert.equal(pickExact('The After', results)?.release_year, 2024);
-  assert.equal(pickExact('Nope', results, 2023), undefined);
+test('reads the title cell from spreadsheet rows', () => {
+  assert.deepEqual(parseTitleList('Hamnet\t16\nF1\t7\nOppenheimer\t23\tX\tX\t\tX').map((t) => t.title), ['Hamnet', 'F1', 'Oppenheimer']);
+  assert.equal(titleCell('16\tHamnet'), 'Hamnet');
+});
+
+test('builds trimmed title variants', () => {
+  assert.deepEqual(titleVariants('Hamnet 16').map((v) => [v.text, v.kind]), [['Hamnet 16', 'full'], ['Hamnet', 'trimmedNumbers']]);
+  assert.deepEqual(titleVariants('F1 7').map((v) => [v.text, v.kind]), [['F1 7', 'full'], ['F1', 'trimmedNumbers']]);
+  assert.deepEqual(
+    titleVariants('Sinners extended cut').map((v) => [v.text, v.kind]),
+    [['Sinners extended cut', 'full'], ['Sinners extended', 'trimmedWords'], ['Sinners', 'trimmedWords']],
+  );
+});
+
+test('ranks results into exact / close / none', () => {
+  const r = (title: string, release_year: number, tmdb_id: number) => ({ title, release_year, tmdb_id });
+  const f1 = rankResults(
+    [
+      { variant: { text: 'F1 7', kind: 'full' }, variantIndex: 0, results: [r('Delta Force One: The Lost Patrol', 2000, 1)] },
+      { variant: { text: 'F1', kind: 'trimmedNumbers' }, variantIndex: 1, results: [r('F1', 2025, 2), r('F1: The Movie Special', 2025, 3)] },
+    ],
+    2025,
+  );
+  assert.deepEqual(f1.map((x) => [x.result.title, x.confidence]), [
+    ['F1', 'exact'],
+    ['F1: The Movie Special', 'none'], // too short to trust as a prefix match
+    ['Delta Force One: The Lost Patrol', 'none'],
+  ]);
+  const war = rankResults([{ variant: { text: 'War Is Over!', kind: 'full' }, variantIndex: 0, results: [r('WAR IS OVER! Inspired by the Music of John & Yoko', 2023, 4)] }]);
+  assert.equal(war[0].confidence, 'close');
+  const trimmed = rankResults([{ variant: { text: 'Sinners', kind: 'trimmedWords' }, variantIndex: 2, results: [r('Sinners', 2025, 5)] }]);
+  assert.equal(trimmed[0].confidence, 'close');
+  assert.ok(similarity('F1 7', 'Delta Force One: The Lost Patrol') < CLOSE_THRESHOLD);
+});
+
+test('among exact matches, prefers the release year nearest the hint', () => {
+  const r = (title: string, release_year: number, tmdb_id: number) => ({ title, release_year, tmdb_id });
+  const ranked = rankResults(
+    [{ variant: { text: 'The After', kind: 'full' }, variantIndex: 0, results: [r('The After', 2024, 1), r('The Morning After', 2023, 2), r('The After', 2023, 3)] }],
+    2023,
+  );
+  assert.equal(ranked[0].result.tmdb_id, 3);
 });

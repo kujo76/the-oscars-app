@@ -1,10 +1,10 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { MatchRow, type MatchChoice } from '@/components/MatchRow';
+import { MATCH_STATUS, MatchRow, type MatchChoice, type MatchConfidence } from '@/components/MatchRow';
 import { Body, Button, Card, ConfirmDialog, ErrorText, Field, Heading, Loading, Screen, styles, useTheme } from '@/components/ui';
 import {
-  searchTmdbBatch,
+  resolveTitles,
   useCategories,
   useContestMovies,
   useImportNominations,
@@ -17,7 +17,6 @@ import {
   nomineeCandidates,
   normalizeTitle,
   parseNominations,
-  pickExact,
 } from '@/lib/importParsing';
 import type { Category, ContestMovie, TmdbResult } from '@/lib/types';
 
@@ -28,7 +27,7 @@ type Row = {
   category: Category;
   label: string | null;
   resolved: Resolved;
-  exact: boolean;
+  confidence: MatchConfidence;
   alternatives: TmdbResult[];
   included: boolean;
 };
@@ -75,7 +74,7 @@ export default function ImportNominations() {
     setError(null);
     try {
       const known = new Set(byTitle.keys());
-      type Pending = { row: Omit<Row, 'resolved' | 'exact' | 'alternatives' | 'included'>; candidates: ReturnType<typeof nomineeCandidates> };
+      type Pending = { row: Omit<Row, 'resolved' | 'confidence' | 'alternatives' | 'included'>; candidates: ReturnType<typeof nomineeCandidates> };
       const rows: Row[] = [];
       const pending: { index: number; p: Pending }[] = [];
       for (const block of parsed.blocks) {
@@ -88,47 +87,35 @@ export default function ImportNominations() {
               category: block.category,
               label: hit.label,
               resolved: { kind: 'contest', cm: byTitle.get(normalizeTitle(hit.film))! },
-              exact: true,
+              confidence: 'exact',
               alternatives: [],
               included: true,
             });
           } else {
             const candidates = nomineeCandidates(line, isNomineeCategory(block.category.name));
             pending.push({ index: rows.length, p: { row: { line, category: block.category, label: candidates[0]?.label ?? null }, candidates } });
-            rows.push({ line, category: block.category, label: null, resolved: { kind: 'none' }, exact: false, alternatives: [], included: false });
+            rows.push({ line, category: block.category, label: null, resolved: { kind: 'none' }, confidence: 'none', alternatives: [], included: false });
           }
         }
       }
 
-      // One batched TMDB search covering every candidate film reading.
-      const queries = [...new Set(pending.flatMap(({ p }) => p.candidates.map((c) => c.film)))];
-      const results = queries.length ? await searchTmdbBatch(queries.map((q) => ({ query: q, year }))) : [];
-      const resultsFor = new Map(queries.map((q, i) => [q, results[i] ?? []]));
-
-      for (const { index, p } of pending) {
-        const alternatives = [...new Map(p.candidates.flatMap((c) => resultsFor.get(c.film) ?? []).map((r) => [r.tmdb_id, r])).values()];
-        let pick: { movie: TmdbResult; label: string | null; exact: boolean } | null = null;
-        for (const c of p.candidates) {
-          const exact = pickExact(c.film, resultsFor.get(c.film) ?? [], year);
-          if (exact) {
-            pick = { movie: exact, label: c.label, exact: true };
-            break;
-          }
-        }
-        if (!pick) {
-          const c = p.candidates.find((c) => (resultsFor.get(c.film) ?? []).length);
-          if (c) pick = { movie: resultsFor.get(c.film)![0], label: c.label, exact: false };
-        }
-        const cm = pick && byTmdb.get(pick.movie.tmdb_id);
+      // Each reading of a line ("Person, Film" vs "Film – Person") is a variant, tried in order.
+      const resolutions = await resolveTitles(
+        pending.map(({ p }) => ({ variants: p.candidates.map((c) => ({ text: c.film, kind: 'reading' as const, label: c.label })) })),
+        year,
+      );
+      pending.forEach(({ index, p }, k) => {
+        const { best, confidence, options } = resolutions[k];
+        const cm = best && byTmdb.get(best.result.tmdb_id);
         rows[index] = {
           ...p.row,
-          label: pick?.label ?? p.row.label,
-          resolved: cm ? { kind: 'contest', cm } : pick ? { kind: 'tmdb', movie: pick.movie } : { kind: 'none' },
-          exact: !!pick?.exact,
-          alternatives,
-          included: !!pick,
+          label: best ? (best.variant.label ?? null) : p.row.label,
+          resolved: cm ? { kind: 'contest', cm } : best ? { kind: 'tmdb', movie: best.result } : { kind: 'none' },
+          confidence,
+          alternatives: options.map((o) => o.result),
+          included: !!best,
         };
-      }
+      });
 
       setReview({
         rows,
@@ -181,7 +168,13 @@ export default function ImportNominations() {
       <Screen>
         <Stack.Screen options={{ title: 'Review nominations' }} />
         <Body muted>
-          Check each nominee's film. Tap one to choose a different match; untick anything that's wrong.
+          Green rows are exact matches. Check the amber ones, and tap red ones to find the right film. Untick anything
+          that's wrong.
+        </Body>
+        <Body muted style={{ fontSize: 13 }}>
+          {(['exact', 'close', 'none'] as const)
+            .map((c) => `${review.rows.filter((r) => r.confidence === c).length} ${c === 'none' ? 'no match' : c}`)
+            .join(' · ')}
         </Body>
         {review.unknownHeaders.length || review.orphanLines.length ? (
           <Card>
@@ -221,17 +214,14 @@ export default function ImportNominations() {
                 onToggle={() => update(i, { included: !r.included })}
                 onChoose={(m) => {
                   const cm = byTmdb.get(m.tmdb_id);
-                  update(i, { resolved: cm ? { kind: 'contest', cm } : { kind: 'tmdb', movie: m }, exact: true, included: true });
+                  update(i, { resolved: cm ? { kind: 'contest', cm } : { kind: 'tmdb', movie: m }, confidence: 'picked', included: true });
                 }}
-                status={
-                  r.resolved.kind === 'none'
-                    ? { text: 'No match found', tone: 'warn' }
-                    : !r.exact
-                      ? { text: 'Closest match: check this', tone: 'warn' }
-                      : r.resolved.kind === 'contest'
-                        ? { text: 'In contest', tone: 'ok' }
-                        : { text: 'New movie: will be added', tone: 'muted' }
-                }
+                status={{
+                  ...MATCH_STATUS[r.confidence],
+                  text:
+                    MATCH_STATUS[r.confidence].text +
+                    (r.resolved.kind === 'contest' ? ' · in contest' : r.resolved.kind === 'tmdb' ? ' · new movie, will be added' : ''),
+                }}
               />
             </View>
           );
