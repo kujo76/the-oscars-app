@@ -2,73 +2,139 @@
 
 ## Vision
 
-Novelty Buckets is an **honor-system tracking contest app**. A group of friends agrees on a set of
-things worth doing, assigns them points, and each person checks off what they've done. Nobody
-verifies anything: the fun comes from the shared list, the running leaderboard, and talking
-about what everyone did.
+Novelty Buckets is a **collection of bucket lists**, any of which can be **gamified with contests**.
 
-Contests are described along two axes:
+- A **bucket** is a list of things you want to do: films to see before you die, restaurants to
+  try this year, national parks, concerts, experiences. You fill a bucket by checking items off.
+  Items start unchecked.
+- A **novelty** is the type of a bucket: what kind of thing it holds and where those things come
+  from. Each novelty can plug into a knowledge source to make lists easy to build: **Movies**
+  (TMDB) first, then TV, books, games, places, restaurants, experiences. **Custom** buckets
+  hold free-text items for anything without a source.
+- A bucket is owned by **a person or a group**. The owner can **invite people** to it. Everyone
+  on a bucket keeps **their own status** (what they've checked off); only the bucket's
+  **managers** can change the list itself.
+- A **contest** is a bucket with **scoring turned on**: points per item (flat, or weighted by
+  categories as in the Oscar contest) and a leaderboard among the bucket's members. Competition
+  is on the honor system. Nobody verifies anything; the fun is the shared list, the leaderboard,
+  and talking about it. A contest is usually a group-owned bucket, but any shared bucket can be
+  gamified.
+- **Cloning** copies any bucket you can see into a new, independent bucket owned by you or your
+  group, so you can share or gamify a variation without changing the original. Example: clone
+  "My 2026 movies" into "Crew's 2026 movie race", trim it, turn on scoring and invite the group,
+  while your personal list keeps its own purpose. Cloning a contest can bring its categories
+  and scoring along.
+- **Groups and novelties are independent.** A group isn't tied to one novelty: the same friends
+  can run an Oscar movie contest, then a restaurant contest. Buckets are personal by default and
+  don't need a group.
+- **Suggested buckets** give people a head start: curated lists such as *Best Picture Winners*
+  or the *AFI 100 (2007)*. Starting from one clones it into an editable bucket of your own.
 
-- **Contest category**: the subject area. **Entertainment** comes first (movies, starting with
-  the Oscar contest). Later categories could include books, TV, games, live music, food and
-  restaurants, travel, or the outdoors.
-- **Contest style**: the rules for earning points. The first style is **Achievement Tracker**:
-  a curated list of items, each worth points; you earn an item's points by marking it done.
-  Item values can come from weighted categories (Oscar nominations) or a flat value ("extras").
+A person's **activity log** (what they've seen or done, with ratings and reviews) belongs to
+them. For sourced novelties like Movies, a check-off is a fact about the person ("I've seen
+*Sinners*"), so it shows in every bucket and contest containing that item. Seen is seen: when
+you watched doesn't matter for now (watch dates are recorded for later use). Custom-bucket
+items have no shared identity, so their check-offs belong to that bucket.
 
-Groups own contests. A group can run any number of contests, of any category and style, over
-any time period. A person's activity log (what they watched, read, visited…, plus ratings and
-reviews) belongs to them, not to a contest. One check-off counts toward every contest that
-includes that item, and the log is also useful outside contests.
+The **Movies novelty, with the Oscar contest, is the flagship**. It's built first and most
+deeply; other novelties follow the same model.
 
 Guiding principles:
 
-- **Easy**: sign in once per device, log something in a couple of taps.
-- **Flexible**: contest admins shape the rules (categories, weights, extras) without code changes.
+- **Easy**: sign in once per device, check something off in a couple of taps.
+- **Flexible**: people shape their own lists, and contest admins shape the rules, without code changes.
 - **Social**: leaderboards, reviews, and (later) a feed of what friends just logged.
-- **Private by default**: groups are invite-only.
+- **Private by default**: buckets are personal and groups are invite-only.
 
-## Current phase — Phase 1: Oscar contest (Entertainment / Achievement Tracker, movies)
+### Concepts at a glance
 
-Done:
+| Concept | What it is | Example |
+| --- | --- | --- |
+| Novelty | A bucket type and its knowledge source | Movies (TMDB), Custom |
+| Bucket | A named list of items, owned by a person or group, shareable by invite | "Films to see before I die" |
+| Bucket member / manager | Members track their own status; managers edit the list | You manage, friends follow along |
+| Suggested bucket | A curated list anyone can clone | Best Picture Winners, AFI 100 (2007) |
+| Clone | An independent copy of a bucket you can edit | "Crew's 2026 movie race" |
+| Item | One thing on a list | *Casablanca* (TMDB 289) |
+| Activity log | A person's check-off, rating and review for an item | Seen 2026-02-01, 4.5★ |
+| Group | People who compete together | Beth's Movie Crew |
+| Contest | A bucket with scoring on and a leaderboard among its members | 2026 Oscar Contest |
+
+## Phase 1 — Oscar contest (done, pending deploy)
+
 - PWA (Expo web) + Supabase; Google or email-link sign-in with persistent sessions
 - Groups with owner/admin/member roles, email invites, join links, SMS via the user's own Messages app
 - Contests: TMDB movie search, weighted categories (Oscar template), nominations,
   "extra" points for un-nominated movies (nominations replace extra points)
-- Checklist, star ratings and reviews, leaderboard
+- Bulk-add movies from a pasted list (tagged by source); paste-in nominations import that can
+  create categories; confidence-ranked, typo-tolerant title matching
+- Checklist by points or by category, star ratings and reviews, leaderboard
+- Editable nomination details; navigation that always leads home
 - Tests that reproduce the 2024 spreadsheet's scoring, plus row-level security tests
-- Bulk-add movies from a pasted list (e.g. precursor award show nominees), tagged by source
-- Paste-in import of Oscar nominations (official or spreadsheet formats, review before import)
 
-Remaining for the 2027 contest:
-- TMDB attribution notice; deploy (hosted Supabase project + static hosting on noveltybuckets.com);
-  Google OAuth credentials; Resend domain for invite email
+Remaining before the 2027 contest: TMDB attribution notice; deploy (hosted Supabase project and
+static hosting on noveltybuckets.com); Google OAuth credentials; Resend domain for invite email.
 
-## Future phases
+## Phase 2 — Buckets (next)
 
-### Phase 2: Contest season polish
+- Generalize **movies → items** with a **novelty** type (movie, custom), and **watch logs →
+  activity logs**, before more real data accumulates
+- **Buckets** owned by a person or group, with members (own status) and managers (edit the
+  list); invites reuse the existing email/link flow; private by default
+- **Contests become buckets with scoring on**: existing contests migrate to group-owned buckets
+  with their categories, nominations and extras intact (the scoring tests must still pass)
+- Homepage: **Your buckets** (Create a bucket: choose a novelty and name it; Fill a bucket: open
+  one) and **Your groups**
+- Movie buckets: TMDB search and paste-a-list to add films, check off as seen, progress
+  ("12 of 100 seen"); the same by-points / by-category views when scoring is on
+- Custom buckets: free-text items with check-offs
+- **Clone a bucket** (optionally with its scoring) into a new bucket owned by you or a group
+- Suggested buckets: Best Picture Winners (from Wikidata: all 98 winners have TMDB IDs) and
+  AFI 100 (2007) (from Wikipedia, matched to TMDB), stored as reviewed data in `data/`; the
+  winners list is updated yearly
+- UI wording: "What kind of bucket?" (Movies / Custom) on the create screen; "Novelty" stays in
+  the app's voice
+
+## Phase 3 — Contest season polish
+
 - Recent Views feed (who logged what, live, via Supabase Realtime)
 - Ballot predictions: members pick winners per category before the ceremony; correct picks earn
   bonus points (0.5 per category in the 2024 contest)
 - Contest windows (start/end dates enforced on the leaderboard) and closing/archiving contests
-- "Suggest from Wikidata" shortcut for loading award-show nominees
+- Admin tightening: category reordering ("Oscar order"), duplicate detection, bulk edits
+- Bucket sharing polish: invite a friend directly, suggested-list updates offered to clones
+  ("add this year's winner?")
 
-### Phase 3: Generalize the model (contest categories and styles)
-- Introduce **contest category** and **contest style** as first-class contest settings
-- Generalize "movie" into **item**, with item types per category (movie, TV series, book,
-  game, place…), each with a pluggable metadata source (TMDB, Open Library, IGDB, maps…)
-- Generalize watch logs into **activity logs** (done / date / rating / review per item)
-- Keep Achievement Tracker as the default style; contests choose an item type
+## Phase 4 — More novelties and sources
 
-### Phase 4: More contest styles
+- **Scavenger hunt mode**: a group-owned bucket invites other groups; each group shares one
+  status on the list, and anyone in a group can check an item off for their team
+- Candidates: TV (TMDB), books (Open Library), games (IGDB), places and restaurants (a maps or
+  places API), live events
+- Import from external lists where sources allow it (e.g. any public TMDB list by ID); more
+  suggested film lists (Sight and Sound 2022 top 100, TSPDT 1,000 Greatest Films)
+- Suggested buckets per novelty
+
+## Phase 5 — More contest styles
+
 Candidates, each with its own scoring rules on top of the same groups, items and logs:
 - **Prediction** (pick winners or outcomes ahead of time; score when results are known)
 - **Bingo** (complete rows or columns on a card of items)
 - **Streak / habit** (points for consistency over time)
 - **Bracket** (head-to-head voting rounds)
 
-### Phase 5: Platform
+## Phase 6 — Platform
+
 - Native iOS/Android builds from the same Expo codebase (EAS), push notifications
 - Paid SMS invites (Twilio) if needed
-- Contest templates that groups can share ("2028 Oscars", "Summer reading")
+- Shared contest and bucket templates ("2028 Oscars", "Summer reading")
 - Personal stats and year-in-review
+
+## Decisions (Phase 2)
+
+- Seen counts everywhere for sourced items; custom items are per bucket.
+- Seen is seen; watch dates and rewatches are not tracked per bucket for now.
+- Suggested buckets are cloned into an editable copy.
+- A contest is a bucket (usually group-owned) with scoring on; buckets can be cloned to make
+  variations; buckets are private by default and shared by invite.
+- Homepage: Your buckets and Your groups sections.
