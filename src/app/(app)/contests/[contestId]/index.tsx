@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Body, Button, Card, Empty, ErrorText, Heading, Loading, Pill, Poster, Screen, styles, useTheme } from '@/components/ui';
@@ -7,6 +7,7 @@ import {
   useCategories,
   useContest,
   useContestMovies,
+  useGroup,
   useMyWatchLogs,
   useNominations,
   useToggleWatched,
@@ -47,6 +48,8 @@ export default function ContestChecklist() {
   const watches = useMyWatchLogs();
   const toggle = useToggleWatched();
   const canManage = useCanManageContest(contest.data);
+  const group = useGroup(contest.data?.group_id ?? '');
+  const navigation = useNavigation();
   const [filter, setFilter] = useState<Filter>('all');
   const [view, setView] = useState<View_>(readView);
 
@@ -71,6 +74,21 @@ export default function ContestChecklist() {
             : undefined,
         }}
       />
+      <Pressable
+        accessibilityRole="link"
+        onPress={() => {
+          // Back to the group if we came from it; otherwise swap this screen for the group's, so the
+          // stack reads Home → Group rather than Contest → Group.
+          const state = navigation.getState();
+          const prev = state?.routes[state.index - 1];
+          const groupId = contest.data!.group_id;
+          if (prev?.name === 'groups/[groupId]/index' && (prev.params as { groupId?: string })?.groupId === groupId) router.back();
+          else router.replace({ pathname: '/groups/[groupId]', params: { groupId } });
+        }}
+        hitSlop={6}
+      >
+        <Text style={{ color: t.accent, fontWeight: '600' }}>‹ {group.data?.name ?? 'Group'} · all contests</Text>
+      </Pressable>
       <Card>
         <View style={[styles.row, { justifyContent: 'space-between' }]}>
           <View>

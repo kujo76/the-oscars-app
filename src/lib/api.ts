@@ -47,6 +47,7 @@ export function useGroup(groupId: string) {
   return useQuery({
     queryKey: ['group', groupId],
     queryFn: async () => unwrap(await supabase.from('groups').select('*').eq('id', groupId).single()) as Group,
+    enabled: !!groupId,
   });
 }
 
