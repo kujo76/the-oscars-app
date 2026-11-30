@@ -28,6 +28,7 @@ import {
   useAddCategories,
   useDeleteNomination,
   useNominations,
+  useUpdateNomination,
   useRemoveContestMovie,
   useSaveCategory,
   useTmdbSearch,
@@ -36,7 +37,7 @@ import {
 } from '@/lib/api';
 import { formatPoints } from '@/lib/format';
 import { OSCAR_CATEGORIES } from '@/lib/oscarTemplate';
-import type { Category, Contest, ContestMovie, TmdbResult } from '@/lib/types';
+import type { Category, Contest, ContestMovie, Nomination, TmdbResult } from '@/lib/types';
 
 type Tab = 'movies' | 'categories';
 
@@ -329,18 +330,15 @@ function CategoryCard({ category, contest }: { category: Category; contest: Cont
             <View style={{ flex: 1 }} />
             <Button small variant="danger" title="Delete category" onPress={() => setConfirmDelete(true)} />
           </View>
-          {noms.map((n) => {
-            const m = movieByCm.get(n.contest_movie_id);
-            return (
-              <View key={n.id} style={[styles.row, { justifyContent: 'space-between' }]}>
-                <Body style={{ flex: 1 }}>
-                  {n.nominee_label ? `${n.nominee_label} — ` : ''}
-                  {m?.movie.title ?? '…'}
-                </Body>
-                <Button small variant="ghost" title="✕" onPress={() => delNom.mutate(n.id)} />
-              </View>
-            );
-          })}
+          {noms.map((n) => (
+            <NominationRow
+              key={n.id}
+              nomination={n}
+              movie={movieByCm.get(n.contest_movie_id)}
+              contestId={contest.id}
+              onRemove={() => delNom.mutate(n.id)}
+            />
+          ))}
           <Button small variant="secondary" title="Add nominee" onPress={() => setPicking(true)} />
           <ErrorText error={addNom.error ?? delNom.error ?? del.error} />
         </View>
@@ -388,5 +386,52 @@ function CategoryCard({ category, contest }: { category: Category; contest: Cont
         onConfirm={() => del.mutate(category.id, { onSettled: () => setConfirmDelete(false) })}
       />
     </Card>
+  );
+}
+
+/** A nominee in a category: the film, then its editable detail (person, song, country…), saved on blur. */
+function NominationRow({
+  nomination,
+  movie,
+  contestId,
+  onRemove,
+}: {
+  nomination: Nomination;
+  movie: ContestMovie | undefined;
+  contestId: string;
+  onRemove: () => void;
+}) {
+  const t = useTheme();
+  const update = useUpdateNomination(contestId);
+  const [label, setLabel] = useState(nomination.nominee_label ?? '');
+  useEffect(() => setLabel(nomination.nominee_label ?? ''), [nomination.nominee_label]);
+  const commit = () => {
+    if (label.trim() !== (nomination.nominee_label ?? '')) update.mutate({ id: nomination.id, nomineeLabel: label });
+  };
+
+  return (
+    <View style={{ gap: 4, paddingVertical: 6, borderTopWidth: 1, borderColor: t.border }}>
+      <View style={styles.row}>
+        <Poster path={movie?.movie.poster_path} size={32} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <Body style={{ fontWeight: '600' }}>
+            {movie?.movie.title ?? '…'}
+            {movie?.movie.release_year ? <Body muted style={{ fontSize: 13 }}> ({movie.movie.release_year})</Body> : null}
+          </Body>
+          <Field
+            value={label}
+            onChangeText={setLabel}
+            onBlur={commit}
+            onSubmitEditing={commit}
+            placeholder="Detail, e.g. nominee, song or country (optional)"
+            accessibilityLabel={`Nomination detail for ${movie?.movie.title ?? 'movie'}`}
+            style={{ paddingVertical: 6, fontSize: 14 }}
+          />
+        </View>
+        <Button small variant="ghost" title="✕" onPress={onRemove} />
+      </View>
+      {update.isPending ? <Body muted style={{ fontSize: 12 }}>Saving…</Body> : null}
+      <ErrorText error={update.error} />
+    </View>
   );
 }

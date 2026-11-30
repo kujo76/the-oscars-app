@@ -413,6 +413,21 @@ export function useAddNomination(contestId: string) {
   });
 }
 
+export function useUpdateNomination(contestId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id: string; nomineeLabel: string }) =>
+      unwrap(
+        await supabase
+          .from('nominations')
+          .update({ nominee_label: input.nomineeLabel.trim() || null })
+          .eq('id', input.id),
+      ),
+    // Only the label changed; points are unaffected.
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['nominations', contestId] }),
+  });
+}
+
 export function useDeleteNomination(contestId: string) {
   const invalidate = useInvalidateContest(contestId);
   return useMutation({
