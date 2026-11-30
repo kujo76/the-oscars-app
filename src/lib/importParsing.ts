@@ -224,6 +224,19 @@ export function matchCategory<C extends { id: string; name: string }>(header: st
   return categories.find((c) => categoryKeys(c.name).has(key)) ?? null;
 }
 
+/**
+ * Name and points to suggest for a pasted category the contest doesn't have yet: the
+ * standard Oscar name and weight when it's a known Academy category, else the header
+ * as written (ALL CAPS turned into Title Case) at 1 point.
+ */
+export function suggestCategory(header: string, template: { name: string; weight: number }[]): { name: string; weight: number } {
+  const known = matchCategory(header, template.map((t) => ({ ...t, id: t.name })));
+  if (known) return { name: known.name, weight: known.weight };
+  const name = header.replace(/:\s*$/, '').trim();
+  const titled = name === name.toUpperCase() ? name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : name;
+  return { name: titled, weight: 1 };
+}
+
 /** Categories whose nominees are people or songs ("Name, Film"), not just a film. */
 export function isNomineeCategory(name: string): boolean {
   return /\b(actor|actress|direct|song)/.test(normalizeTitle(name));

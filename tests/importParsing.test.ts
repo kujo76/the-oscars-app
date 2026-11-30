@@ -12,6 +12,7 @@ import {
   CLOSE_THRESHOLD,
   rankResults,
   similarity,
+  suggestCategory,
   titleCell,
   titleVariants,
 } from '../src/lib/importParsing.ts';
@@ -159,4 +160,11 @@ test('typos rank as close matches, not exact or none', () => {
     { variant: { text: "One Floo over the Cuckoo's Nest", kind: 'full' }, variantIndex: 0, results: [r("One Flew Over the Cuckoo's Nest", 1975, 3)] },
   ]);
   assert.equal(cuckoo[0].confidence, 'close');
+});
+
+test('suggests names and points for new categories', () => {
+  assert.deepEqual(suggestCategory('ACTOR IN A LEADING ROLE', OSCAR_CATEGORIES), { name: 'Lead Actor', weight: 3 });
+  assert.deepEqual(suggestCategory('Best Picture', OSCAR_CATEGORIES), { name: 'Best Picture', weight: 4 });
+  assert.deepEqual(suggestCategory('CASTING', OSCAR_CATEGORIES), { name: 'Casting', weight: 1 });
+  assert.deepEqual(suggestCategory('Best Stunt Design:', OSCAR_CATEGORIES), { name: 'Best Stunt Design', weight: 1 });
 });

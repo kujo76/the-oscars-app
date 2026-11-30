@@ -240,9 +240,12 @@ function CategoriesTab({ contest }: { contest: Contest }) {
 
   return (
     <>
-      {categories.data?.length ? (
+      {categories.data ? (
         <Card>
-          <Body>Nominations announced? Paste the full list to fill in every category at once.</Body>
+          <Body>
+            Nominations announced? Paste the full list to fill in every category at once. Categories you don't have yet can
+            be created as you import.
+          </Body>
           <Button
             title="Import nominations"
             variant="secondary"

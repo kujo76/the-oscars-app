@@ -516,21 +516,34 @@ export function useBulkAddMovies(contestId: string) {
   });
 }
 
-export type NominationImportRow = { categoryId: string; movie: TmdbResult | { movieId: string }; label: string | null };
+/** A row targets an existing category (categoryId) or one created by this import (categoryKey). */
+export type NominationImportRow = {
+  categoryId?: string;
+  categoryKey?: string;
+  movie: TmdbResult | { movieId: string };
+  label: string | null;
+};
+export type NewCategory = { key: string; name: string; weight: number };
 
 export function useImportNominations(contestId: string) {
   const invalidate = useInvalidateContest(contestId);
   return useMutation({
-    mutationFn: async (input: { rows: NominationImportRow[]; replace: boolean }) => {
+    mutationFn: async (input: { rows: NominationImportRow[]; replace: boolean; newCategories: NewCategory[] }) => {
       const fromTmdb = input.rows.map((r) => r.movie).filter((m): m is TmdbResult => 'tmdb_id' in m);
       const ids = await ensureMovies(fromTmdb);
       const rows = input.rows.map((r) => ({
         category_id: r.categoryId,
+        category_key: r.categoryKey,
         movie_id: 'movieId' in r.movie ? r.movie.movieId : ids.get(r.movie.tmdb_id)!,
         nominee_label: r.label,
       }));
       return unwrap(
-        await supabase.rpc('import_nominations', { p_contest: contestId, p_rows: rows, p_replace: input.replace }),
+        await supabase.rpc('import_nominations', {
+          p_contest: contestId,
+          p_rows: rows,
+          p_replace: input.replace,
+          p_new_categories: input.newCategories,
+        }),
       ) as number;
     },
     onSuccess: invalidate,

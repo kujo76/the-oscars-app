@@ -147,3 +147,34 @@ test('bulk import RPCs: managers only, atomic, idempotent with replace', async (
     /does not belong/,
   );
 });
+
+test('import_nominations creates new categories atomically', async () => {
+  const film = await asUser(db, member, async (tx) =>
+    (await tx.query<{ id: string }>(`select upsert_movie(201, 'Film C', 2026, null, null) as id`)).rows[0].id,
+  );
+  const n = await asUser(db, member, async (tx) =>
+    (await tx.query<{ n: number }>(`select import_nominations($1, $2::jsonb, true, $3::jsonb) as n`, [
+      contestId,
+      JSON.stringify([{ category_key: 'k1', movie_id: film, nominee_label: null }]),
+      JSON.stringify([{ key: 'k1', name: 'Casting', weight: 1.5 }]),
+    ])).rows[0].n,
+  );
+  assert.equal(n, 1);
+  const cat = await asUser(db, member, async (tx) =>
+    (await tx.query<{ weight: string }>(`select weight from contest_categories where contest_id = $1 and name = 'Casting'`, [contestId])).rows,
+  );
+  assert.deepEqual(cat.map((c) => Number(c.weight)), [1.5]);
+
+  // A bad row rolls back the new category too.
+  await assert.rejects(
+    asUser(db, member, (tx) =>
+      tx.query(`select import_nominations($1, $2::jsonb, true, $3::jsonb)`, [
+        contestId,
+        JSON.stringify([{ category_key: 'missing', movie_id: film }]),
+        JSON.stringify([{ key: 'k2', name: 'Stunts', weight: 1 }]),
+      ]),
+    ),
+    /does not belong/,
+  );
+  assert.equal(await asUser(db, member, (tx) => count(tx, `select * from contest_categories where name = 'Stunts'`)), 0);
+});
