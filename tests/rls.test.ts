@@ -107,3 +107,43 @@ test('users can only write their own watch logs; group-mates can read them', asy
 test('invalid join tokens are rejected', async () => {
   await assert.rejects(asUser(db, outsider, (tx) => tx.query(`select join_group('nope')`)), /invalid or expired/);
 });
+
+test('bulk import RPCs: managers only, atomic, idempotent with replace', async () => {
+  const [m1, m2] = await asUser(db, member, async (tx) => [
+    (await tx.query<{ id: string }>(`select upsert_movie(101, 'Film A', 2026, null, null) as id`)).rows[0].id,
+    (await tx.query<{ id: string }>(`select upsert_movie(102, 'Film B', 2026, null, null) as id`)).rows[0].id,
+  ]);
+  // Plain members (invitee) can't import into someone else's contest.
+  await assert.rejects(
+    asUser(db, invitee, (tx) => tx.query(`select add_contest_movies($1, $2, 'Globes')`, [contestId, [m1]])),
+    /not allowed/,
+  );
+  const added = await asUser(db, member, async (tx) =>
+    (await tx.query<{ n: number }>(`select add_contest_movies($1, $2, 'Golden Globes') as n`, [contestId, [m1, m2]])).rows[0].n,
+  );
+  assert.equal(added, 2);
+  // Re-adding is a no-op for movies but still tags the new source.
+  await asUser(db, member, (tx) => tx.query(`select add_contest_movies($1, $2, 'BAFTA')`, [contestId, [m1]]));
+  assert.equal(await asUser(db, owner, (tx) => count(tx, `select * from contest_movie_sources`)), 3);
+
+  const cat = await asUser(db, member, async (tx) =>
+    (await tx.query<{ id: string }>(`insert into contest_categories (contest_id, name, weight) values ($1, 'Lead Actor', 3) returning id`, [contestId])).rows[0].id,
+  );
+  const rows = JSON.stringify([
+    { category_id: cat, movie_id: m1, nominee_label: 'Someone' },
+    { category_id: cat, movie_id: m2, nominee_label: '' },
+  ]);
+  for (let i = 0; i < 2; i++) {
+    await asUser(db, member, (tx) => tx.query(`select import_nominations($1, $2::jsonb, true)`, [contestId, rows]));
+  }
+  assert.equal(await asUser(db, member, (tx) => count(tx, `select * from nominations where category_id = $1`, [cat])), 2);
+
+  // A category from another contest is rejected and nothing is written.
+  const other = await asUser(db, admin, async (tx) =>
+    (await tx.query<{ id: string }>(`insert into contests (group_id, name, description, created_by) values ($1, 'C2', 'D', $2) returning id`, [groupId, admin])).rows[0].id,
+  );
+  await assert.rejects(
+    asUser(db, admin, (tx) => tx.query(`select import_nominations($1, $2::jsonb)`, [other, rows])),
+    /does not belong/,
+  );
+});

@@ -222,25 +222,34 @@ export function useCreateContest() {
   });
 }
 
-/** Contest movies with their computed points, highest first. */
+/** Contest movies with their computed points and source tags, highest first. */
 export function useContestMovies(contestId: string) {
   return useQuery({
     queryKey: ['contest-movies', contestId],
     queryFn: async () => {
       const points = unwrap(
         await supabase.from('contest_movie_points').select('*').eq('contest_id', contestId),
-      ) as Omit<ContestMovie, 'movie'>[];
+      ) as Omit<ContestMovie, 'movie' | 'sources'>[];
       if (points.length === 0) return [] as ContestMovie[];
-      const movies = unwrap(
-        await supabase.from('movies').select('*').in('id', points.map((p) => p.movie_id)),
-      ) as Movie[];
+      const [movies, sources] = await Promise.all([
+        supabase.from('movies').select('*').in('id', points.map((p) => p.movie_id)).then(unwrap) as Promise<Movie[]>,
+        supabase
+          .from('contest_movie_sources')
+          .select('contest_movie_id, label')
+          .in('contest_movie_id', points.map((p) => p.contest_movie_id))
+          .order('created_at')
+          .then(unwrap) as Promise<{ contest_movie_id: string; label: string }[]>,
+      ]);
       const byId = new Map(movies.map((m) => [m.id, m]));
+      const sourcesBy = new Map<string, string[]>();
+      for (const s of sources) sourcesBy.set(s.contest_movie_id, [...(sourcesBy.get(s.contest_movie_id) ?? []), s.label]);
       return points
         .map((p) => ({
           ...p,
           flat_points: p.flat_points == null ? null : Number(p.flat_points),
           points: Number(p.points),
           movie: byId.get(p.movie_id)!,
+          sources: sourcesBy.get(p.contest_movie_id) ?? [],
         }))
         .sort((a, b) => b.points - a.points || a.movie.title.localeCompare(b.movie.title));
     },
@@ -408,6 +417,87 @@ export function useDeleteNomination(contestId: string) {
   return useMutation({
     mutationFn: async (nominationId: string) =>
       unwrap(await supabase.from('nominations').delete().eq('id', nominationId)),
+    onSuccess: invalidate,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Bulk import
+// ---------------------------------------------------------------------------
+
+/** Searches TMDB for many titles at once (top 5 results each), in chunks the function accepts. */
+export async function searchTmdbBatch(queries: { query: string; year?: number | null }[]): Promise<TmdbResult[][]> {
+  const out: TmdbResult[][] = [];
+  for (let i = 0; i < queries.length; i += 60) {
+    const chunk = queries.slice(i, i + 60).map((q) => ({ query: q.query, year: q.year ?? undefined }));
+    const { data, error } = await supabase.functions.invoke('tmdb-search', { body: { queries: chunk } });
+    if (error) throw new Error(error.message);
+    if (data?.error) throw new Error(data.error);
+    out.push(...(data.batches as { results: TmdbResult[] }[]).map((b) => b.results));
+  }
+  return out;
+}
+
+/** Caches TMDB results as movies (idempotent) and returns tmdb_id → movie id. */
+async function ensureMovies(results: TmdbResult[]): Promise<Map<number, string>> {
+  const unique = [...new Map(results.map((r) => [r.tmdb_id, r])).values()];
+  const ids = new Map<number, string>();
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: 6 }, async () => {
+      while (next < unique.length) {
+        const m = unique[next++];
+        const id = unwrap(
+          await supabase.rpc('upsert_movie', {
+            p_tmdb_id: m.tmdb_id,
+            p_title: m.title,
+            p_release_year: m.release_year,
+            p_poster_path: m.poster_path,
+            p_overview: m.overview,
+          }),
+        ) as string;
+        ids.set(m.tmdb_id, id);
+      }
+    }),
+  );
+  return ids;
+}
+
+export function useBulkAddMovies(contestId: string) {
+  const invalidate = useInvalidateContest(contestId);
+  return useMutation({
+    mutationFn: async (input: { movies: TmdbResult[]; source: string }) => {
+      const ids = await ensureMovies(input.movies);
+      const added = unwrap(
+        await supabase.rpc('add_contest_movies', {
+          p_contest: contestId,
+          p_movie_ids: [...ids.values()],
+          p_source: input.source.trim() || null,
+        }),
+      ) as number;
+      return { added, total: ids.size };
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export type NominationImportRow = { categoryId: string; movie: TmdbResult | { movieId: string }; label: string | null };
+
+export function useImportNominations(contestId: string) {
+  const invalidate = useInvalidateContest(contestId);
+  return useMutation({
+    mutationFn: async (input: { rows: NominationImportRow[]; replace: boolean }) => {
+      const fromTmdb = input.rows.map((r) => r.movie).filter((m): m is TmdbResult => 'tmdb_id' in m);
+      const ids = await ensureMovies(fromTmdb);
+      const rows = input.rows.map((r) => ({
+        category_id: r.categoryId,
+        movie_id: 'movieId' in r.movie ? r.movie.movieId : ids.get(r.movie.tmdb_id)!,
+        nominee_label: r.label,
+      }));
+      return unwrap(
+        await supabase.rpc('import_nominations', { p_contest: contestId, p_rows: rows, p_replace: input.replace }),
+      ) as number;
+    },
     onSuccess: invalidate,
   });
 }

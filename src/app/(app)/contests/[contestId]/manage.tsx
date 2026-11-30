@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import {
@@ -85,6 +85,14 @@ function MoviesTab({ contest }: { contest: Contest }) {
 
   return (
     <>
+      <Card>
+        <Body>Adding a batch, like an award show's nominees? Paste the whole list.</Body>
+        <Button
+          title="Paste a list of movies"
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/contests/[contestId]/import-movies', params: { contestId: contest.id } })}
+        />
+      </Card>
       <Field
         label="Search movies"
         value={query}
@@ -173,6 +181,7 @@ function ContestMovieRow({ movie, contest, onRemove }: { movie: ContestMovie; co
                 ? 'extra'
                 : 'extra (custom)'}
           </Body>
+          {movie.sources.length ? <Body muted style={{ fontSize: 12 }}>{movie.sources.join(' · ')}</Body> : null}
         </View>
         {!nominated ? (
           <View style={{ width: 72 }}>
@@ -231,6 +240,16 @@ function CategoriesTab({ contest }: { contest: Contest }) {
 
   return (
     <>
+      {categories.data?.length ? (
+        <Card>
+          <Body>Nominations announced? Paste the full list to fill in every category at once.</Body>
+          <Button
+            title="Import nominations"
+            variant="secondary"
+            onPress={() => router.push({ pathname: '/contests/[contestId]/import-nominations', params: { contestId: contest.id } })}
+          />
+        </Card>
+      ) : null}
       <Heading>Add category</Heading>
       <View style={[styles.row, { alignItems: 'flex-end' }]}>
         <View style={{ flex: 1 }}>

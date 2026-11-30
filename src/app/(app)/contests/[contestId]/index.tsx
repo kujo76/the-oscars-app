@@ -79,6 +79,7 @@ export default function ContestChecklist() {
                       {m.movie.release_year ?? ''}
                       {m.nomination_count ? ` · ${m.nomination_count} nomination${m.nomination_count === 1 ? '' : 's'}` : ''}
                     </Body>
+                    {m.sources.length ? <Body muted style={{ fontSize: 12 }}>{m.sources.join(' · ')}</Body> : null}
                   </View>
                   <Text style={{ color: t.text, fontWeight: '800', fontSize: 18 }}>{formatPoints(m.points)}</Text>
                 </Pressable>

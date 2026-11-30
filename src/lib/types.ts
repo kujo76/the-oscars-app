@@ -58,6 +58,8 @@ export type ContestMovie = {
   nomination_count: number;
   points: number;
   movie: Movie;
+  /** Where the movie came from, e.g. "Golden Globes" (from bulk adds). */
+  sources: string[];
 };
 
 export type Nomination = { id: string; category_id: string; contest_movie_id: string; nominee_label: string | null };
