@@ -9,6 +9,8 @@ import type { Group } from '@/lib/types';
 export default function NewGroup() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [triedSubmit, setTriedSubmit] = useState(false);
+  const missing = [!name.trim() && 'title', !description.trim() && 'description'].filter(Boolean);
   const [invites, setInvites] = useState<InviteList>({ emails: [], phones: [] });
   const [created, setCreated] = useState<{ group: Group; results: InviteResult[] } | null>(null);
   const [inviteError, setInviteError] = useState<unknown>(null);
@@ -52,20 +54,23 @@ export default function NewGroup() {
   return (
     <Screen>
       <Stack.Screen options={{ title: 'Create group' }} />
-      <Field label="Title" value={name} onChangeText={setName} placeholder="Beth's Oscar Club" />
+      <Field label="Title (required)" value={name} onChangeText={setName} placeholder="Beth's Oscar Club" />
       <Field
-        label="Description"
+        label="Description (required)"
         value={description}
         onChangeText={setDescription}
         placeholder="Watch as many nominees as you can before the ceremony!"
         multiline
       />
       <InviteInput value={invites} onChange={setInvites} />
+      {triedSubmit && missing.length ? <ErrorText error={`Please add a ${missing.join(' and ')}.`} /> : null}
       <ErrorText error={createGroup.error} />
       <Button
         title="Create group"
-        onPress={submit}
-        disabled={!name.trim() || !description.trim()}
+        onPress={() => {
+          setTriedSubmit(true);
+          if (!missing.length) submit();
+        }}
         loading={createGroup.isPending}
       />
     </Screen>

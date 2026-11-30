@@ -59,6 +59,7 @@ export function InviteInput({ value, onChange }: { value: InviteList; onChange: 
         </View>
         <Button title="Add" variant="secondary" onPress={add} disabled={!text.trim()} />
       </View>
+      {text.trim() && !invalid.length ? <Text style={{ color: t.muted }}>Tap Add to include this.</Text> : null}
       {invalid.length ? <Text style={{ color: t.danger }}>Not an email or phone number: {invalid.join(', ')}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {chips.map(({ v, kind }) => (

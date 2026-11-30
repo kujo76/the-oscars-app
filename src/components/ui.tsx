@@ -22,6 +22,7 @@ const palette = {
     card: '#ffffff',
     text: '#1c1a17',
     muted: '#6b665d',
+    placeholder: '#b3ada2',
     border: '#e3ded3',
     accent: '#a8820f',
     accentText: '#ffffff',
@@ -33,6 +34,7 @@ const palette = {
     card: '#1e1c1a',
     text: '#f2efe8',
     muted: '#a39e94',
+    placeholder: '#5f5b54',
     border: '#34312c',
     accent: '#d9b44a',
     accentText: '#1c1a17',
@@ -124,7 +126,7 @@ export function Field({ label, ...props }: TextInputProps & { label?: string }) 
     <View style={{ gap: 6 }}>
       {label ? <Text style={[styles.label, { color: t.muted }]}>{label}</Text> : null}
       <TextInput
-        placeholderTextColor={t.muted}
+        placeholderTextColor={t.placeholder}
         {...props}
         style={[
           styles.input,
