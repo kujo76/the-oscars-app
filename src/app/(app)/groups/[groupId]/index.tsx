@@ -25,7 +25,7 @@ export default function GroupHome() {
         }}
       />
       <Body muted>{group.data.description}</Body>
-      <Body muted style={{ fontSize: 13 }}>{members.data?.length ?? '…'} members</Body>
+      <Body muted style={{ fontSize: 13 }}>{members.data ? `${members.data.length} member${members.data.length === 1 ? '' : 's'}` : '…'}</Body>
 
       <Heading
         right={
