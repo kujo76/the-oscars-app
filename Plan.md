@@ -7,13 +7,22 @@ Novelty Buckets is a **collection of bucket lists**, any of which can be **gamif
 - A **bucket** is a list of things you want to do: films to see before you die, restaurants to
   try this year, national parks, concerts, experiences. You fill a bucket by checking items off.
   Items start unchecked.
-- A **novelty** is the type of a bucket: what kind of thing it holds and where those things come
-  from. Each novelty can plug into a knowledge source to make lists easy to build: **Movies**
-  (TMDB) first, then TV, books, games, places, restaurants, experiences. **Custom** buckets
-  hold free-text items for anything without a source.
-- A bucket is owned by **a person or a group**. The owner can **invite people** to it. Everyone
-  on a bucket keeps **their own status** (what they've checked off); only the bucket's
-  **managers** can change the list itself.
+- A **theme** is the type of a bucket: what kind of thing it holds and where those things come
+  from (stored as `novelty` in the database). Each theme can plug into a knowledge source to make
+  lists easy to build: **Movies** (TMDB) first, then TV, books, games, places, restaurants,
+  experiences. **Custom** buckets hold free-text items for anything without a source.
+- Each theme is a **section of the app** with three views: **Your drops** (everything you've
+  checked off in that theme, in one place), **Your buckets**, and **Popular buckets**
+  (ready-made buckets). A **drop** is a check-off. You can drop a movie you just saw even if it
+  isn't in any bucket yet ("I just saw *Scream 3*"); it counts in every bucket that has it, now
+  or later.
+- A bucket is owned by **a person or a group**. From the bucket page the owner **adds people**
+  to it. An invitation must be **accepted**: until then the person isn't on the bucket. Once
+  they accept, each of you joins the other's **Crew** (contacts), which makes adding people to
+  later buckets quick. Everyone on a bucket keeps **their own status** (what they've checked
+  off); only the bucket's **managers** can change the list itself.
+- **Publishing** a bucket makes it visible beyond its members: publish it to your Crew so
+  friends can clone it, or **gamify** it (publish it as a contest people can join).
 - A **contest** is a bucket with **scoring turned on**: points per item (flat, or weighted by
   categories as in the Oscar contest) and a leaderboard among the bucket's members. Competition
   is on the honor system. Nobody verifies anything; the fun is the shared list, the leaderboard,
@@ -24,11 +33,12 @@ Novelty Buckets is a **collection of bucket lists**, any of which can be **gamif
   "My 2026 movies" into "Crew's 2026 movie race", trim it, turn on scoring and invite the group,
   while your personal list keeps its own purpose. Cloning a contest can bring its categories
   and scoring along.
-- **Groups and novelties are independent.** A group isn't tied to one novelty: the same friends
-  can run an Oscar movie contest, then a restaurant contest. Buckets are personal by default and
-  don't need a group.
-- **Suggested buckets** give people a head start: curated lists such as *Best Picture Winners*
-  or the *AFI 100 (2007)*. Starting from one clones it into an editable bucket of your own.
+- **Social over static groups.** Fixed groups feel heavy; the direction is people-first:
+  buckets plus your Crew. Today's groups (which own the Oscar contests) stay until the Crew and
+  bucket sharing can replace them; then a "group" becomes, at most, a saved set of Crew
+  members to add to a bucket in one go.
+- **Popular (suggested) buckets** give people a head start: curated lists such as *Best Picture
+  Winners* or the *AFI 100 (2007)*. Adding one gives you an editable copy of your own.
 
 A person's **activity log** (what they've seen or done, with ratings and reviews) belongs to
 them. For sourced novelties like Movies, a check-off is a fact about the person ("I've seen
@@ -50,14 +60,17 @@ Guiding principles:
 
 | Concept | What it is | Example |
 | --- | --- | --- |
-| Novelty | A bucket type and its knowledge source | Movies (TMDB), Custom |
+| Theme | A bucket type, its knowledge source and its section of the app (`novelty` in the DB) | Movies (TMDB), Custom |
+| Drop | One check-off; your drops are everything you've checked off in a theme | Seen *Scream 3* |
 | Bucket | A named list of items, owned by a person or group, shareable by invite | "Films to see before I die" |
 | Bucket member / manager | Members track their own status; managers edit the list | You manage, friends follow along |
-| Suggested bucket | A curated list anyone can clone | Best Picture Winners, AFI 100 (2007) |
+| Popular bucket | A curated list anyone can add as their own copy | Best Picture Winners, AFI 100 (2007) |
+| Crew | Your contacts: people who accepted an invitation to one of your buckets, or invited you | Beth, Ian |
+| Published bucket | A bucket shared beyond its members, to clone or to join as a contest | "Crew's 2026 movie race" |
 | Clone | An independent copy of a bucket you can edit | "Crew's 2026 movie race" |
 | Item | One thing on a list | *Casablanca* (TMDB 289) |
 | Activity log | A person's check-off, rating and review for an item | Seen 2026-02-01, 4.5★ |
-| Group | People who compete together | Beth's Movie Crew |
+| Group | People who compete together (to be replaced by Crew + bucket sharing) | Beth's Movie Crew |
 | Contest | A bucket with scoring on and a leaderboard among its members | 2026 Oscar Contest |
 
 ## Phase 1 — Oscar contest (done, pending deploy)
@@ -87,15 +100,34 @@ Done (steps 1–2, 2026-11-30):
   buckets filled by search or paste-a-list; custom buckets with quick-add (one or many lines);
   check-offs and progress ("1 of 3 seen" / "1 of 2 done"); edit list, rename, delete.
 
+Done (themes and drops, 2026-11-30):
+- [x] **Themes**: Create a bucket → "Pick a theme" (Movies or Custom) → name and description →
+  you land in that theme's section with the new bucket open. Home lists your themes (drops and
+  bucket counts) and your groups.
+- [x] **Theme section** with Your drops, Your buckets (personal buckets and group contests) and
+  Popular buckets. Movie drops: search and drop a movie you've seen without it being in any
+  bucket; each drop shows its rating and which buckets it's in.
+- [x] **Bucket page without an Edit page**: managers add a movie with the search right under the
+  progress bar (custom: quick-add); a ⋯ menu at the right of the filter pills has Add multiple
+  (the bulk add / paste page), Categories & nominations (contests) and Edit details.
+- [x] **Popular buckets: Best Picture Winners** (98 winners, Wikidata + TMDB, stored in
+  `data/suggested/`; rebuild with `scripts/build-best-picture.py` after each ceremony). Preview
+  shows how many you've already seen; Add to my buckets makes your own copy.
+
 Next:
-- [ ] **3. Sharing**: invite people to a personal bucket (email/link, reusing the group invite
-  flow); member vs manager roles in the UI; see members' progress on a shared bucket
-- [ ] **4. Scoring on any bucket**: "Turn on scoring" for a personal bucket (categories,
+- [ ] **3. Add people and the Crew**: add people to a bucket from the bucket page (pick from your
+  Crew, or invite by email/link); invitations must be accepted (pending until then, can be
+  declined); accepting adds both people to each other's Crew; a Crew list to manage contacts;
+  member vs manager roles; see members' progress on a shared bucket
+- [ ] **4. Scoring on any bucket** (gamify): "Turn on scoring" for any bucket (categories,
   weights, extras, imports, leaderboard), not only group contests
-- [ ] **5. Clone a bucket** (optionally with its scoring) into a bucket owned by you or a group
-- [ ] **6. Suggested buckets**: Best Picture Winners (Wikidata: 98 winners with TMDB IDs) and
-  AFI 100 (2007) (Wikipedia, matched to TMDB), reviewed once and stored in `data/`; "Start from
-  a suggested bucket" clones one
+- [ ] **5. Clone a bucket** (optionally with its scoring)
+- [ ] **6. Publish a bucket**: publish to your Crew so they can clone it, or publish it gamified
+  as a contest they can join. Published buckets could later feed Popular buckets.
+- [ ] **7. Retire static groups**: move group contests onto bucket membership + Crew; groups
+  become (at most) saved sets of Crew members
+- [ ] **8. More popular buckets**: AFI 100 (2007) (Wikipedia, matched to TMDB); custom-theme
+  starters
 
 ## Phase 3 — Contest season polish
 
@@ -137,6 +169,10 @@ Candidates, each with its own scoring rules on top of the same groups, items and
 - Seen counts everywhere for sourced items; custom items are per bucket.
 - Seen is seen; watch dates and rewatches are not tracked per bucket for now.
 - Suggested buckets are cloned into an editable copy.
+- "Theme" is the user-facing name for a bucket's type; the database keeps `novelty`.
+- A drop doesn't need a bucket; custom items still only exist inside buckets.
+- Bucket invitations must be accepted; accepting builds the Crew. Groups will give way to Crew.
 - A contest is a bucket (usually group-owned) with scoring on; buckets can be cloned to make
   variations; buckets are private by default and shared by invite.
-- Homepage: Your buckets and Your groups sections.
+- Homepage: Your themes and Your groups; each theme section has Your drops (first), Your buckets
+  and Popular buckets.

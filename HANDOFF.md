@@ -1,7 +1,37 @@
 # Handoff — 2026-11-30
 
-Where things stand after Phase 2 steps 1–2 (buckets). Read with [Plan.md](Plan.md) (vision,
-roadmap, decisions) and [README.md](README.md) (setup, data model).
+Where things stand after Phase 2 steps 1–2 (buckets) and the themes/drops redesign. Read with
+[Plan.md](Plan.md) (vision, roadmap, decisions) and [README.md](README.md) (setup, data model).
+
+## Latest: themes, drops, popular buckets (no database changes)
+
+- **Home** (`src/app/(app)/index.tsx`): Your themes (🎬 Movies, 📝 Custom, with drop and bucket
+  counts) and Your groups. "Create a bucket" → `/buckets/new`: **Pick a theme**, name,
+  description → lands in the theme section with the new bucket open on top (back goes to
+  the theme's Your buckets).
+- **Theme section** (`src/app/(app)/themes/[theme].tsx`, `?tab=drops|buckets|popular`):
+  - *Your drops*: everything you've checked off in the theme (`useMyDrops`), newest first, with
+    rating and which buckets it's in. Movies: search and **drop** a movie you've seen without
+    it being in any bucket (`useDropMovie`, with a confirm).
+  - *Your buckets*: all buckets you can see in the theme, including group contests
+    (`useMyBuckets` now returns group buckets too, with `groupName`).
+  - *Popular buckets*: ready-made buckets from `src/lib/suggested.ts`.
+- **Popular bucket preview** (`src/app/(app)/suggested/[suggestedId].tsx`): how many you've
+  seen, the full list, **Add to my buckets** (`useStartSuggestedBucket`: your own copy).
+  **Best Picture Winners**: 98 films in `data/suggested/best-picture-winners.json`, built by
+  `python3 scripts/build-best-picture.py` (Wikidata winners + TMDB details; re-run after each
+  ceremony).
+- **Bucket page**: no Edit/Manage header button. Managers get the movie search right under the
+  progress bar (`components/MovieSearch.tsx`; custom buckets keep quick-add) and a ⋯ menu
+  (`components/MoreMenu.tsx`) at the right of the pills: Add multiple, Categories &
+  nominations (contests), Edit details. These open the manage page on that tab
+  (`manage?tab=categories|details`). Deleting a bucket lands on the theme's Your buckets.
+- Verified in the browser: drop (Scream 3), popular preview (1 of 98 seen), add a copy (98
+  movies), ⋯ menu, edit details, delete, create → bucket → add Jaws → back to Movies. Test
+  bucket and drop removed afterwards; 2026 contest unchanged (55 of 234).
+- Not done yet (planned): adding people / Crew, publishing, retiring groups (Plan.md Phase 2
+  steps 3–8). A copied popular bucket lists movies alphabetically (all added at once), not by
+  year.
 
 ## What was done this session
 
@@ -57,8 +87,9 @@ roadmap, decisions) and [README.md](README.md) (setup, data model).
 
 ## Known gaps and notes
 
-- **Sharing isn't in the UI yet.** The database supports invited members and managers on
-  personal buckets (`bucket_members`), but there's no invite screen yet (step 3).
+- **Sharing isn't in the UI yet.** The database supports members and managers on personal
+  buckets (`bucket_members`), but there's no invite screen, acceptance step or Crew yet
+  (step 3 will need a pending-invitation table or status).
 - **Group admin pages still say "contest"** in places; group buckets are still created via the
   group's **Create contest** button (movie novelty, scoring on).
 - **Category order** in imported contests is by creation; reordering is a Phase 3 item.
@@ -70,10 +101,13 @@ roadmap, decisions) and [README.md](README.md) (setup, data model).
 
 ## Next steps (from Plan.md)
 
-3. **Sharing**: invite people to a bucket (email/link), member/manager roles, members' progress
-4. **Scoring on any bucket**: "Turn on scoring" for personal buckets
+3. **Add people and the Crew**: add people from the bucket page; invitations must be accepted;
+   accepting adds each other to your Crew (contacts)
+4. **Scoring on any bucket** (gamify)
 5. **Clone a bucket**, optionally with scoring
-6. **Suggested buckets**: Best Picture Winners and AFI 100 (2007)
+6. **Publish a bucket**: to your Crew to clone, or gamified as a contest to join
+7. **Retire static groups** in favour of Crew + bucket sharing
+8. **More popular buckets**: AFI 100 (2007)
 
 Before the 2027 contest: TMDB attribution notice, hosted Supabase + noveltybuckets.com deploy,
 Google OAuth credentials, Resend sending domain.

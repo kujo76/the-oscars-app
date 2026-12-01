@@ -2,7 +2,7 @@
 
 A collection of bucket lists that can be gamified with contests. Make a list of films to see (or
 anything else), check things off, and share lists with friends; a group can turn a list into a
-contest with points and a leaderboard. The flagship is the movie novelty and the yearly Oscar
+contest with points and a leaderboard. The flagship is the Movies theme and the yearly Oscar
 contest. See [Plan.md](Plan.md) for the vision and roadmap, and [HANDOFF.md](HANDOFF.md) for the
 current state of work.
 
@@ -15,11 +15,12 @@ current state of work.
 
 | Concept | Table / view |
 | --- | --- |
-| Item: a movie (TMDB) or a custom free-text entry (`novelty`) | `items` |
+| Item: a movie (TMDB) or a custom free-text entry (`novelty`, called the *theme* in the app) | `items` |
 | Bucket: a list owned by a person (`owner_user_id`) or a group (`group_id`) | `buckets` |
 | Items on a bucket, with optional per-item flat points | `bucket_items` |
 | Invited members and managers of personal buckets | `bucket_members` |
-| A person's check-off, rating and review of an item | `activity_logs` |
+| A person's check-off (a *drop*), rating and review of an item | `activity_logs` |
+| Popular (ready-made) buckets, bundled with the app | `data/suggested/*.json` |
 | Scoring (when `buckets.scoring_enabled`): weighted categories | `bucket_categories` |
 | A nomination (an item can have several per category) | `nominations` |
 | Item points = nomination weights if nominated, else flat/extra points | `bucket_item_points` view |

@@ -3,23 +3,20 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Body, Button, ErrorText, Field, Heading, Screen, styles, useTheme } from '@/components/ui';
 import { useCreateBucket, useGroup } from '@/lib/api';
+import { isTheme, THEME_ORDER, THEMES } from '@/lib/themes';
 import type { Novelty } from '@/lib/types';
 
-const NOVELTIES: { value: Novelty; icon: string; title: string; blurb: string }[] = [
-  { value: 'movie', icon: '🎬', title: 'Movies', blurb: 'Search films and check them off as you see them.' },
-  { value: 'custom', icon: '📝', title: 'Custom', blurb: 'Anything else: places, experiences, restaurants, goals.' },
-];
-
 /**
- * Create a bucket. On its own it's a personal list (choose a novelty and name it); opened
- * from a group (?groupId=) it's that group's contest: a movie bucket with scoring on.
+ * Create a bucket. On its own it's a personal list (pick a theme and name it), and you land
+ * in that theme's section with the new bucket open. Opened from a group (?groupId=) it's that
+ * group's contest: a movie bucket with scoring on.
  */
 export default function NewBucket() {
-  const { groupId } = useLocalSearchParams<{ groupId?: string }>();
+  const { groupId, theme } = useLocalSearchParams<{ groupId?: string; theme?: string }>();
   const t = useTheme();
   const group = useGroup(groupId ?? '');
   const create = useCreateBucket();
-  const [novelty, setNovelty] = useState<Novelty>('movie');
+  const [novelty, setNovelty] = useState<Novelty>(isTheme(theme) ? theme : 'movie');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [triedSubmit, setTriedSubmit] = useState(false);
@@ -32,12 +29,12 @@ export default function NewBucket() {
     create.mutate(
       { name, description, novelty: isContest ? 'movie' : novelty, groupId },
       {
-        onSuccess: (b) =>
-          router.replace(
-            isContest
-              ? { pathname: '/buckets/[bucketId]/manage', params: { bucketId: b.id } }
-              : { pathname: '/buckets/[bucketId]', params: { bucketId: b.id } },
-          ),
+        onSuccess: (b) => {
+          if (isContest) return router.replace({ pathname: '/buckets/[bucketId]/manage', params: { bucketId: b.id } });
+          // Back to (or in place of this screen, open) the theme's section, then the new bucket on top.
+          router.dismissTo({ pathname: '/themes/[theme]', params: { theme: b.novelty, tab: 'buckets' } });
+          router.push({ pathname: '/buckets/[bucketId]', params: { bucketId: b.id } });
+        },
       },
     );
   };
@@ -49,16 +46,17 @@ export default function NewBucket() {
         <Body muted>A contest for {group.data?.name ?? 'your group'}. Next you'll add movies and categories.</Body>
       ) : (
         <>
-          <Heading>What kind of bucket?</Heading>
+          <Heading>Pick a theme</Heading>
           <View style={{ gap: 8 }}>
-            {NOVELTIES.map((n) => {
-              const active = novelty === n.value;
+            {THEME_ORDER.map((value) => {
+              const n = THEMES[value];
+              const active = novelty === value;
               return (
                 <Pressable
-                  key={n.value}
+                  key={value}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: active }}
-                  onPress={() => setNovelty(n.value)}
+                  onPress={() => setNovelty(value)}
                   style={[
                     styles.card,
                     styles.row,

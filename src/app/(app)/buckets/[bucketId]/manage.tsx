@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
+import { MovieSearch, movieLabel } from '@/components/MovieSearch';
 import {
   Body,
   Button,
@@ -33,7 +34,6 @@ import {
   useUpdateNomination,
   useRemoveBucketItem,
   useSaveCategory,
-  useTmdbSearch,
   useUpdateBucket,
   useUpdateBucketItem,
 } from '@/lib/api';
@@ -45,10 +45,11 @@ type Tab = 'items' | 'categories' | 'details';
 
 /** Edit a bucket: its items, its scoring (contests only), and its name, or delete it. */
 export default function ManageBucket() {
-  const { bucketId } = useLocalSearchParams<{ bucketId: string }>();
+  const params = useLocalSearchParams<{ bucketId: string; tab?: string }>();
+  const bucketId = params.bucketId;
   const bucket = useBucket(bucketId);
   const canManage = useCanManageBucket(bucket.data);
-  const [tab, setTab] = useState<Tab>('items');
+  const [tab, setTab] = useState<Tab>(params.tab === 'categories' || params.tab === 'details' ? params.tab : 'items');
 
   if (bucket.isLoading) return <Loading />;
   if (!bucket.data) return <Screen><ErrorText error={bucket.error ?? 'Bucket not found'} /></Screen>;
@@ -74,23 +75,11 @@ export default function ManageBucket() {
   );
 }
 
-function useDebounced<T>(value: T, ms: number) {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const id = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(id);
-  }, [value, ms]);
-  return v;
-}
-
 function MoviesTab({ contest }: { contest: Bucket }) {
-  const [query, setQuery] = useState('');
-  const debounced = useDebounced(query, 350);
-  const search = useTmdbSearch(debounced);
   const movies = useBucketItems(contest.id);
   const add = useAddMovieToBucket(contest.id);
   const remove = useRemoveBucketItem(contest.id);
-  const [pending, setPending] = useState<TmdbResult | null>(null);
+  const [pending, setPending] = useState<{ movie: TmdbResult; clear: () => void } | null>(null);
   const [toRemove, setToRemove] = useState<BucketItem | null>(null);
 
   const addedTmdbIds = useMemo(() => new Set(movies.data?.map((m) => m.item.tmdb_id)), [movies.data]);
@@ -105,34 +94,14 @@ function MoviesTab({ contest }: { contest: Bucket }) {
           onPress={() => router.push({ pathname: '/buckets/[bucketId]/import-movies', params: { bucketId: contest.id } })}
         />
       </Card>
-      <Field
+      <MovieSearch
         label="Search movies"
-        value={query}
-        onChangeText={setQuery}
         placeholder="Type a title, e.g. Oppenheimer"
-        autoCorrect={false}
+        onPick={(movie, clear) => setPending({ movie, clear })}
+        disabled={(r) => addedTmdbIds.has(r.tmdb_id)}
+        note={(r) => (addedTmdbIds.has(r.tmdb_id) ? 'already added' : null)}
+        error={add.error}
       />
-      {search.isFetching ? <Loading /> : null}
-      <ErrorText error={search.error ?? add.error} />
-      {search.data?.length === 0 && debounced.length >= 2 && !search.isFetching ? <Empty>No matches.</Empty> : null}
-      {search.data && query ? (
-        <View style={{ gap: 6 }}>
-          {search.data.map((r) => {
-            const added = addedTmdbIds.has(r.tmdb_id);
-            return (
-              <Card key={r.tmdb_id} onPress={added ? undefined : () => setPending(r)} style={{ padding: 8, opacity: added ? 0.5 : 1 }}>
-                <View style={styles.row}>
-                  <Poster path={r.poster_path} size={36} />
-                  <View style={{ flex: 1 }}>
-                    <Body style={{ fontWeight: '600' }}>{r.title}</Body>
-                    <Body muted style={{ fontSize: 13 }}>{r.release_year ?? 'Unknown year'}{added ? ' · already added' : ''}</Body>
-                  </View>
-                </View>
-              </Card>
-            );
-          })}
-        </View>
-      ) : null}
 
       <Heading>In this {contest.scoring_enabled ? 'contest' : 'bucket'} ({movies.data?.length ?? 0})</Heading>
       {contest.scoring_enabled ? <ExtraPointsSetting contest={contest} /> : null}
@@ -147,13 +116,13 @@ function MoviesTab({ contest }: { contest: Bucket }) {
         title="Add movie?"
         message={
           pending
-            ? `Add ${pending.title}${pending.release_year ? ` (${pending.release_year})` : ''} to ${contest.scoring_enabled ? `the ${contest.name} contest` : `“${contest.name}”`}?`
+            ? `Add ${movieLabel(pending.movie)} to ${contest.scoring_enabled ? `the ${contest.name} contest` : `“${contest.name}”`}?`
             : ''
         }
         confirmLabel="Add"
         loading={add.isPending}
         onCancel={() => setPending(null)}
-        onConfirm={() => pending && add.mutate(pending, { onSettled: () => setPending(null) })}
+        onConfirm={() => pending && add.mutate(pending.movie, { onSuccess: () => pending.clear(), onSettled: () => setPending(null) })}
       />
       <ConfirmDialog
         visible={!!toRemove}
@@ -540,7 +509,8 @@ function DetailsTab({ bucket }: { bucket: Bucket }) {
             onSuccess: () => {
               setConfirmDelete(false);
               router.dismissAll();
-              router.replace(bucket.group_id ? { pathname: '/groups/[groupId]', params: { groupId: bucket.group_id } } : '/');
+              if (bucket.group_id) router.replace({ pathname: '/groups/[groupId]', params: { groupId: bucket.group_id } });
+              else router.push({ pathname: '/themes/[theme]', params: { theme: bucket.novelty, tab: 'buckets' } });
             },
             onError: () => setConfirmDelete(false),
           })

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useUserId } from './auth';
 import { rankResults, type Confidence, type Ranked, type Variant } from './importParsing';
+import type { SuggestedBucket } from './suggested';
 import { appUrl, supabase } from './supabase';
 import type {
   ActivityLog,
@@ -192,24 +193,26 @@ export function useGroupBuckets(groupId: string) {
   });
 }
 
-export type BucketSummary = Bucket & { itemIds: string[] };
+export type BucketSummary = Bucket & { itemIds: string[]; groupName: string | null };
 
-/** Personal buckets you own or were invited to (group buckets show under their group). */
+/** Every bucket you can see: your own, ones you were invited to, and your groups' contests. */
 export function useMyBuckets() {
   const userId = useUserId();
   return useQuery({
     queryKey: ['buckets', 'mine', userId],
     queryFn: async () => {
-      const buckets = (
-        unwrap(
-          await supabase.from('buckets').select('*').is('group_id', null).order('created_at', { ascending: false }),
-        ) as Bucket[]
-      ).map(toBucket);
-      if (!buckets.length) return [] as BucketSummary[];
+      const rows = unwrap(
+        await supabase.from('buckets').select('*, group:groups(name)').order('created_at', { ascending: false }),
+      ) as (Bucket & { group: { name: string } | null })[];
+      if (!rows.length) return [] as BucketSummary[];
       const items = unwrap(
-        await supabase.from('bucket_items').select('bucket_id, item_id').in('bucket_id', buckets.map((b) => b.id)),
+        await supabase.from('bucket_items').select('bucket_id, item_id').in('bucket_id', rows.map((b) => b.id)),
       ) as { bucket_id: string; item_id: string }[];
-      return buckets.map((b) => ({ ...b, itemIds: items.filter((i) => i.bucket_id === b.id).map((i) => i.item_id) }));
+      return rows.map(({ group, ...b }) => ({
+        ...toBucket(b),
+        groupName: group?.name ?? null,
+        itemIds: items.filter((i) => i.bucket_id === b.id).map((i) => i.item_id),
+      }));
     },
     enabled: !!userId,
   });
@@ -304,6 +307,33 @@ export function useDeleteBucket() {
       const { data, error } = await supabase.from('buckets').delete().eq('id', bucketId).select('id');
       if (error) throw new Error(error.message);
       if (!data?.length) throw new Error('Only managers can delete this bucket.');
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['buckets'] }),
+  });
+}
+
+/** Add a suggested (ready-made) bucket to your buckets as your own copy. */
+export function useStartSuggestedBucket() {
+  const qc = useQueryClient();
+  const userId = useUserId();
+  return useMutation({
+    mutationFn: async (s: SuggestedBucket) => {
+      const bucket = unwrap(
+        await supabase
+          .from('buckets')
+          .insert({ name: s.name, description: s.description, novelty: s.novelty, created_by: userId, owner_user_id: userId })
+          .select()
+          .single(),
+      ) as Bucket;
+      const ids = await ensureMovies(s.movies);
+      unwrap(
+        await supabase.rpc('add_bucket_items', {
+          p_bucket: bucket.id,
+          p_item_ids: s.movies.map((m) => ids.get(m.tmdb_id)!),
+          p_source: null,
+        }),
+      );
+      return toBucket(bucket);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['buckets'] }),
   });
@@ -707,6 +737,46 @@ export function useMyActivity() {
   });
 }
 
+export type Drop = ActivityLog & { item: Item & { bucket_items: { bucket: { name: string } | null }[] } };
+
+/** Your drops: everything you've checked off in one theme, newest first. */
+export function useMyDrops(novelty: Novelty) {
+  const userId = useUserId();
+  return useQuery({
+    queryKey: ['my-drops', userId, novelty],
+    queryFn: async () =>
+      (
+        unwrap(
+          await supabase
+            .from('activity_logs')
+            .select('*, item:items!inner(*, bucket_items(bucket:buckets(name)))')
+            .eq('user_id', userId)
+            .eq('item.novelty', novelty)
+            .order('watched_at', { ascending: false }),
+        ) as unknown as Drop[]
+      ).map((d) => ({ ...d, rating: d.rating == null ? null : Number(d.rating) })),
+    enabled: !!userId,
+  });
+}
+
+/** Drop a movie you've seen, whether or not it's in any bucket yet. */
+export function useDropMovie() {
+  const userId = useUserId();
+  const invalidate = useInvalidateActivity();
+  return useMutation({
+    mutationFn: async (m: TmdbResult) => {
+      const itemId = (await ensureMovies([m])).get(m.tmdb_id)!;
+      unwrap(
+        await supabase
+          .from('activity_logs')
+          .upsert({ user_id: userId, item_id: itemId }, { onConflict: 'user_id,item_id', ignoreDuplicates: true }),
+      );
+      return itemId;
+    },
+    onSuccess: (itemId) => invalidate(itemId),
+  });
+}
+
 /** All visible activity (mine + people I share groups or buckets with) for one item, with names. */
 export function useItemActivity(itemId: string) {
   return useQuery({
@@ -728,6 +798,7 @@ function useInvalidateActivity() {
   const qc = useQueryClient();
   return (itemId: string) => {
     qc.invalidateQueries({ queryKey: ['my-activity'] });
+    qc.invalidateQueries({ queryKey: ['my-drops'] });
     qc.invalidateQueries({ queryKey: ['item-activity', itemId] });
     qc.invalidateQueries({ queryKey: ['leaderboard'] });
   };

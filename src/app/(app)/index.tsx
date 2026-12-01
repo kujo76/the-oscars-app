@@ -1,20 +1,14 @@
 import { router, Stack } from 'expo-router';
-import { useMemo } from 'react';
 import { Text, View } from 'react-native';
-import { Body, Button, Card, Empty, ErrorText, Heading, Loading, Screen, styles, useTheme } from '@/components/ui';
-import { useMyActivity, useMyBuckets, useMyGroups } from '@/lib/api';
+import { Body, Button, Card, Empty, ErrorText, Heading, Loading, Screen, styles } from '@/components/ui';
+import { useMyBuckets, useMyDrops, useMyGroups } from '@/lib/api';
 import { signOut } from '@/lib/auth';
-import { doneWords } from '@/lib/format';
+import { THEME_ORDER, THEMES } from '@/lib/themes';
+import type { Novelty } from '@/lib/types';
 
-const ICON = { movie: '🎬', custom: '📝' } as const;
-
-/** Home: your buckets (create one, or open one to fill it) and your groups. */
+/** Home: your themes (each opens its section of drops and buckets), then your groups. */
 export default function Home() {
-  const t = useTheme();
-  const buckets = useMyBuckets();
   const groups = useMyGroups();
-  const activity = useMyActivity();
-  const done = useMemo(() => new Set(activity.data?.map((a) => a.item_id)), [activity.data]);
 
   return (
     <Screen>
@@ -22,33 +16,11 @@ export default function Home() {
         options={{ headerRight: () => <Button title="Sign out" variant="ghost" small onPress={() => signOut()} /> }}
       />
 
-      <Heading right={<Button title="Create a bucket" small onPress={() => router.push('/buckets/new')} />}>Your buckets</Heading>
-      {buckets.isLoading ? <Loading /> : null}
-      <ErrorText error={buckets.error} />
-      {buckets.data?.length === 0 ? (
-        <Empty>No buckets yet. Create one for films to see, places to go, or anything else you want to check off.</Empty>
-      ) : null}
+      <Heading right={<Button title="Create a bucket" small onPress={() => router.push('/buckets/new')} />}>Your themes</Heading>
       <View style={{ gap: 10 }}>
-        {buckets.data?.map((b) => {
-          const count = b.itemIds.filter((id) => done.has(id)).length;
-          const pct = b.itemIds.length ? count / b.itemIds.length : 0;
-          return (
-            <Card key={b.id} onPress={() => router.push({ pathname: '/buckets/[bucketId]', params: { bucketId: b.id } })}>
-              <View style={styles.row}>
-                <Text style={{ fontSize: 24 }}>{ICON[b.novelty]}</Text>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Heading>{b.name}</Heading>
-                  <Body muted style={{ fontSize: 13 }}>
-                    {count} of {b.itemIds.length} {doneWords(b).done}
-                  </Body>
-                  <View style={{ height: 6, borderRadius: 3, backgroundColor: t.border, overflow: 'hidden' }}>
-                    <View style={{ width: `${pct * 100}%`, height: '100%', backgroundColor: t.accent }} />
-                  </View>
-                </View>
-              </View>
-            </Card>
-          );
-        })}
+        {THEME_ORDER.map((theme) => (
+          <ThemeCard key={theme} theme={theme} />
+        ))}
       </View>
 
       <View style={{ height: 8 }} />
@@ -71,5 +43,28 @@ export default function Home() {
         ))}
       </View>
     </Screen>
+  );
+}
+
+function ThemeCard({ theme }: { theme: Novelty }) {
+  const info = THEMES[theme];
+  const drops = useMyDrops(theme);
+  const buckets = useMyBuckets();
+  const bucketCount = buckets.data?.filter((b) => b.novelty === theme).length;
+  const stats = [
+    drops.data ? `${drops.data.length} ${info.drop}` : null,
+    bucketCount != null ? `${bucketCount} bucket${bucketCount === 1 ? '' : 's'}` : null,
+  ].filter(Boolean);
+  return (
+    <Card onPress={() => router.push({ pathname: '/themes/[theme]', params: { theme } })}>
+      <View style={styles.row}>
+        <Text style={{ fontSize: 28 }}>{info.icon}</Text>
+        <View style={{ flex: 1 }}>
+          <Heading>{info.title}</Heading>
+          <Body muted style={{ fontSize: 13 }}>{stats.join(' · ') || info.blurb}</Body>
+        </View>
+        <Text style={{ fontSize: 22, opacity: 0.4 }}>›</Text>
+      </View>
+    </Card>
   );
 }

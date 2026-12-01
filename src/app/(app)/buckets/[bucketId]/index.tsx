@@ -1,9 +1,12 @@
 import { router, Stack, useLocalSearchParams, useNavigation } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Body, Button, Card, Empty, ErrorText, Field, Heading, Loading, Pill, Poster, Screen, styles, useTheme } from '@/components/ui';
+import { MoreMenu, type MenuItem } from '@/components/MoreMenu';
+import { MovieSearch, movieLabel } from '@/components/MovieSearch';
+import { Body, Button, Card, ConfirmDialog, Empty, ErrorText, Field, Heading, Loading, Pill, Poster, Screen, styles, useTheme } from '@/components/ui';
 import {
   useAddCustomItems,
+  useAddMovieToBucket,
   useBucket,
   useBucketItems,
   useCanManageBucket,
@@ -15,7 +18,7 @@ import {
 } from '@/lib/api';
 import { doneWords, formatPoints } from '@/lib/format';
 import { storage } from '@/lib/storage';
-import type { Bucket, BucketItem } from '@/lib/types';
+import type { Bucket, BucketItem, TmdbResult } from '@/lib/types';
 
 type Filter = 'all' | 'open' | 'done';
 type View_ = 'points' | 'category';
@@ -40,7 +43,8 @@ function saveView(v: View_) {
 
 /**
  * A bucket: tap an item's check to mark it seen/done. Buckets with scoring on (contests)
- * show points, a leaderboard and a by-category view; plain lists show progress.
+ * show points, a leaderboard and a by-category view; plain lists show progress. Managers add
+ * items right here; the ⋯ menu leads to bulk adding, categories and the bucket's details.
  */
 export default function BucketScreen() {
   const { bucketId } = useLocalSearchParams<{ bucketId: string }>();
@@ -66,21 +70,7 @@ export default function BucketScreen() {
 
   return (
     <Screen>
-      <Stack.Screen
-        options={{
-          title: b.name,
-          headerRight: canManage
-            ? () => (
-                <Button
-                  title={scoring ? 'Manage' : 'Edit list'}
-                  variant="ghost"
-                  small
-                  onPress={() => router.push({ pathname: '/buckets/[bucketId]/manage', params: { bucketId } })}
-                />
-              )
-            : undefined,
-        }}
-      />
+      <Stack.Screen options={{ title: b.name }} />
       {b.group_id ? (
         <Pressable
           accessibilityRole="link"
@@ -99,33 +89,43 @@ export default function BucketScreen() {
         </Pressable>
       ) : null}
 
+      {b.description ? <Body muted>{b.description}</Body> : null}
       {scoring ? (
         <ScoreCard bucketId={bucketId} items={items.data ?? []} done={done} />
       ) : (
         <ProgressCard items={items.data ?? []} done={done} words={words} />
       )}
-      {b.description ? <Body muted>{b.description}</Body> : null}
 
-      {!scoring && canManage && b.novelty === 'custom' ? <QuickAdd bucketId={bucketId} /> : null}
-      {!scoring && canManage && b.novelty === 'movie' && items.data?.length === 0 ? (
-        <Button title="Add movies" onPress={() => router.push({ pathname: '/buckets/[bucketId]/manage', params: { bucketId } })} />
+      {canManage ? (
+        b.novelty === 'custom' ? <QuickAdd bucketId={bucketId} /> : <AddMovie bucket={b} items={items.data ?? []} />
       ) : null}
 
       {scoring ? (
-        <ContestBody bucket={b} items={items.data ?? []} done={done} filter={filter} setFilter={setFilter} matchesFilter={matchesFilter} onToggle={onToggle} />
+        <ContestBody
+          bucket={b}
+          items={items.data ?? []}
+          done={done}
+          filter={filter}
+          setFilter={setFilter}
+          matchesFilter={matchesFilter}
+          onToggle={onToggle}
+          menu={canManage ? <MoreMenu items={manageMenu(b)} /> : null}
+        />
       ) : (
         <>
-          {items.data?.length ? (
+          {items.data?.length || canManage ? (
             <View style={[styles.row, { gap: 8 }]}>
-              {(
-                [
-                  ['all', 'All'],
-                  ['open', words.Open],
-                  ['done', words.Done],
-                ] as const
-              ).map(([f, label]) => (
-                <Pill key={f} label={label} active={filter === f} onPress={() => setFilter(f)} />
-              ))}
+              {items.data?.length
+                ? (
+                    [
+                      ['all', 'All'],
+                      ['open', words.Open],
+                      ['done', words.Done],
+                    ] as const
+                  ).map(([f, label]) => <Pill key={f} label={label} active={filter === f} onPress={() => setFilter(f)} />)
+                : null}
+              <View style={{ flex: 1 }} />
+              {canManage ? <MoreMenu items={manageMenu(b)} /> : null}
             </View>
           ) : null}
           <View style={{ gap: 8 }}>
@@ -142,6 +142,54 @@ export default function BucketScreen() {
         <Empty>{canManage ? 'This bucket is empty. Add something to get started.' : 'Nothing in this bucket yet.'}</Empty>
       ) : null}
     </Screen>
+  );
+}
+
+/** The ⋯ menu for managers: bulk add, scoring setup (contests), and the bucket's details. */
+function manageMenu(b: Bucket): MenuItem[] {
+  const go = (tab?: 'categories' | 'details') =>
+    router.push({ pathname: '/buckets/[bucketId]/manage', params: tab ? { bucketId: b.id, tab } : { bucketId: b.id } });
+  return [
+    { label: 'Add multiple', onPress: () => go() },
+    ...(b.scoring_enabled ? [{ label: 'Categories & nominations', onPress: () => go('categories') }] : []),
+    { label: 'Edit details', onPress: () => go('details') },
+  ];
+}
+
+/** Movie buckets: search and add one movie at a time, right under the progress bar. */
+function AddMovie({ bucket, items }: { bucket: Bucket; items: BucketItem[] }) {
+  const add = useAddMovieToBucket(bucket.id);
+  const [pending, setPending] = useState<{ movie: TmdbResult; clear: () => void } | null>(null);
+  const inBucket = useMemo(() => new Set(items.map((m) => m.item.tmdb_id)), [items]);
+  return (
+    <>
+      <MovieSearch
+        placeholder={`Add a movie to ${bucket.name}`}
+        onPick={(movie, clear) => setPending({ movie, clear })}
+        disabled={(r) => inBucket.has(r.tmdb_id)}
+        note={(r) => (inBucket.has(r.tmdb_id) ? 'already in this bucket' : null)}
+        error={add.error}
+      />
+      <ConfirmDialog
+        visible={!!pending}
+        title="Add movie?"
+        message={
+          pending
+            ? `Add ${movieLabel(pending.movie)} to ${bucket.scoring_enabled ? `the ${bucket.name} contest` : `“${bucket.name}”`}?`
+            : ''
+        }
+        confirmLabel="Add"
+        loading={add.isPending}
+        onCancel={() => setPending(null)}
+        onConfirm={() =>
+          pending &&
+          add.mutate(pending.movie, {
+            onSuccess: () => pending.clear(),
+            onSettled: () => setPending(null),
+          })
+        }
+      />
+    </>
   );
 }
 
@@ -270,6 +318,7 @@ function ContestBody({
   setFilter,
   matchesFilter,
   onToggle,
+  menu,
 }: {
   bucket: Bucket;
   items: BucketItem[];
@@ -278,6 +327,7 @@ function ContestBody({
   setFilter: (f: Filter) => void;
   matchesFilter: (m: BucketItem) => boolean;
   onToggle: (m: BucketItem) => void;
+  menu: ReactNode;
 }) {
   const t = useTheme();
   const categories = useCategories(bucket.id);
@@ -313,6 +363,8 @@ function ContestBody({
         ).map(([f, label]) => (
           <Pill key={f} label={label} active={filter === f} onPress={() => setFilter(f)} />
         ))}
+        <View style={{ flex: 1 }} />
+        {menu}
       </View>
       <ErrorText error={categories.error ?? nominations.error} />
 
