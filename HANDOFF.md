@@ -3,6 +3,24 @@
 Where things stand after Phase 2 steps 1–2 (buckets) and the themes/drops redesign. Read with
 [Plan.md](Plan.md) (vision, roadmap, decisions) and [README.md](README.md) (setup, data model).
 
+## Latest: bucket search and "Add to a bucket" (2026-12-03, no database changes)
+
+- **Bucket search** (everyone): one box under the progress bar filters the bucket's list as you
+  type (works with the pills and both contest views). Below the list, after "View movies or
+  drop them in the bucket:", TMDB matches not already in the bucket. Tapping a card opens the
+  movie page (`useEnsureMovie` caches it first); managers get a **+** to add it, and a movie
+  added from the search stays in place with "✓ Added" so cards don't slide under your finger.
+  Custom buckets offer "Drop it in the bucket:" with what you typed (Enter also adds).
+- **Movie page** (`components/AddToBucket.tsx`): "In {your buckets}" links; when opened from a
+  bucket (`?bucketId=`), **Add to {bucket}** and **Add to a different bucket**, otherwise
+  **Add to a bucket**. The picker searches the buckets you manage in that theme
+  (`useManageableBuckets`) or creates a new one (**+ New bucket** → Create and add).
+- The old inline "add a movie" search with a confirm dialog is gone from the bucket page (the
+  manage page's search still confirms).
+- Verified in the browser on throwaway buckets (removed after); the 2026 contest wasn't changed.
+- Found while checking: the user's "Kiss of the Spider Woman" went into the 2026 Oscar Contest
+  as the **1985** film (TMDB 11703), not the 2025 one. Not changed; the user can swap it.
+
 ## Latest: themes, drops, popular buckets (no database changes)
 
 - **Home** (`src/app/(app)/index.tsx`): Your themes (🎬 Movies, 📝 Custom, with drop and bucket

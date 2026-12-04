@@ -1,12 +1,13 @@
 import { router, Stack, useLocalSearchParams, useNavigation } from 'expo-router';
 import { type ReactNode, useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { MoreMenu, type MenuItem } from '@/components/MoreMenu';
-import { MovieSearch, movieLabel } from '@/components/MovieSearch';
-import { Body, Button, Card, ConfirmDialog, Empty, ErrorText, Field, Heading, Loading, Pill, Poster, Screen, styles, useTheme } from '@/components/ui';
+import { Body, Button, Card, Empty, ErrorText, Field, Heading, Loading, Pill, Poster, Screen, styles, useTheme } from '@/components/ui';
 import {
   useAddCustomItems,
   useAddMovieToBucket,
+  useEnsureMovie,
+  useTmdbSearch,
   useBucket,
   useBucketItems,
   useCanManageBucket,
@@ -17,8 +18,11 @@ import {
   useToggleDone,
 } from '@/lib/api';
 import { doneWords, formatPoints } from '@/lib/format';
+import { normalizeTitle } from '@/lib/importParsing';
 import { storage } from '@/lib/storage';
+import { THEMES } from '@/lib/themes';
 import type { Bucket, BucketItem, TmdbResult } from '@/lib/types';
+import { useDebounced } from '@/lib/useDebounced';
 
 type Filter = 'all' | 'open' | 'done';
 type View_ = 'points' | 'category';
@@ -58,6 +62,7 @@ export default function BucketScreen() {
   const group = useGroup(bucket.data?.group_id ?? '');
   const navigation = useNavigation();
   const [filter, setFilter] = useState<Filter>('all');
+  const [query, setQuery] = useState('');
 
   const done = useMemo(() => new Set(activity.data?.map((w) => w.item_id)), [activity.data]);
 
@@ -65,7 +70,11 @@ export default function BucketScreen() {
   if (!bucket.data) return <Screen><ErrorText error={bucket.error ?? 'Bucket not found'} /></Screen>;
   const b = bucket.data;
   const words = doneWords(b);
-  const matchesFilter = (m: BucketItem) => filter === 'all' || (filter === 'done') === done.has(m.item_id);
+  const q = normalizeTitle(query);
+  const matchesFilter = (m: BucketItem) =>
+    (filter === 'all' || (filter === 'done') === done.has(m.item_id)) && (!q || normalizeTitle(m.item.title).includes(q));
+  const searching = query.trim().length >= 2;
+  const shownCount = items.data?.filter(matchesFilter).length ?? 0;
   const onToggle = (m: BucketItem) => toggle.mutate({ itemId: m.item_id, watched: !done.has(m.item_id) });
 
   return (
@@ -96,9 +105,7 @@ export default function BucketScreen() {
         <ProgressCard items={items.data ?? []} done={done} words={words} />
       )}
 
-      {canManage ? (
-        b.novelty === 'custom' ? <QuickAdd bucketId={bucketId} /> : <AddMovie bucket={b} items={items.data ?? []} />
-      ) : null}
+      <SearchField bucket={b} canManage={canManage} query={query} setQuery={setQuery} />
 
       {scoring ? (
         <ContestBody
@@ -138,8 +145,24 @@ export default function BucketScreen() {
 
       {items.isLoading ? <Loading /> : null}
       <ErrorText error={items.error ?? toggle.error} />
-      {items.data?.length === 0 ? (
-        <Empty>{canManage ? 'This bucket is empty. Add something to get started.' : 'Nothing in this bucket yet.'}</Empty>
+      {items.data?.length === 0 && !query ? (
+        <Empty>
+          {canManage
+            ? b.novelty === 'movie'
+              ? 'This bucket is empty. Search above to add movies.'
+              : 'This bucket is empty. Type above to add something.'
+            : 'Nothing in this bucket yet.'}
+        </Empty>
+      ) : null}
+      {!scoring && !!query && !!items.data?.length && shownCount === 0 ? (
+        <Empty>Nothing in this bucket matches “{query.trim()}”.</Empty>
+      ) : null}
+
+      {searching && b.novelty === 'movie' ? (
+        <MovieResults bucket={b} query={query.trim()} items={items.data ?? []} canManage={canManage} />
+      ) : null}
+      {searching && b.novelty === 'custom' && canManage ? (
+        <CustomResult bucket={b} title={query.trim()} onAdded={() => setQuery('')} />
       ) : null}
     </Screen>
   );
@@ -154,43 +177,6 @@ function manageMenu(b: Bucket): MenuItem[] {
     ...(b.scoring_enabled ? [{ label: 'Categories & nominations', onPress: () => go('categories') }] : []),
     { label: 'Edit details', onPress: () => go('details') },
   ];
-}
-
-/** Movie buckets: search and add one movie at a time, right under the progress bar. */
-function AddMovie({ bucket, items }: { bucket: Bucket; items: BucketItem[] }) {
-  const add = useAddMovieToBucket(bucket.id);
-  const [pending, setPending] = useState<{ movie: TmdbResult; clear: () => void } | null>(null);
-  const inBucket = useMemo(() => new Set(items.map((m) => m.item.tmdb_id)), [items]);
-  return (
-    <>
-      <MovieSearch
-        placeholder={`Add a movie to ${bucket.name}`}
-        onPick={(movie, clear) => setPending({ movie, clear })}
-        disabled={(r) => inBucket.has(r.tmdb_id)}
-        note={(r) => (inBucket.has(r.tmdb_id) ? 'already in this bucket' : null)}
-        error={add.error}
-      />
-      <ConfirmDialog
-        visible={!!pending}
-        title="Add movie?"
-        message={
-          pending
-            ? `Add ${movieLabel(pending.movie)} to ${bucket.scoring_enabled ? `the ${bucket.name} contest` : `“${bucket.name}”`}?`
-            : ''
-        }
-        confirmLabel="Add"
-        loading={add.isPending}
-        onCancel={() => setPending(null)}
-        onConfirm={() =>
-          pending &&
-          add.mutate(pending.movie, {
-            onSuccess: () => pending.clear(),
-            onSettled: () => setPending(null),
-          })
-        }
-      />
-    </>
-  );
 }
 
 function ProgressCard({ items, done, words }: { items: BucketItem[]; done: Set<string>; words: ReturnType<typeof doneWords> }) {
@@ -232,29 +218,190 @@ function ScoreCard({ bucketId, items, done }: { bucketId: string; items: BucketI
   );
 }
 
-/** Custom buckets: type an item (or paste several lines) and press Add. */
-function QuickAdd({ bucketId }: { bucketId: string }) {
-  const add = useAddCustomItems(bucketId);
-  const [text, setText] = useState('');
-  const titles = text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-  const submit = () => titles.length && add.mutate(titles, { onSuccess: () => setText('') });
+/**
+ * One search box for the bucket: it filters the list as you type, and below the list offers
+ * matching movies from TMDB (or, in custom buckets, adding what you typed).
+ */
+function SearchField({
+  bucket,
+  canManage,
+  query,
+  setQuery,
+}: {
+  bucket: Bucket;
+  canManage: boolean;
+  query: string;
+  setQuery: (q: string) => void;
+}) {
+  const add = useAddCustomItems(bucket.id);
+  const custom = bucket.novelty === 'custom';
+  const placeholder = canManage
+    ? custom
+      ? 'Search this bucket or add an item'
+      : 'Search this bucket or add a movie'
+    : `Search this bucket or find ${THEMES[bucket.novelty].title.toLowerCase()}`;
   return (
-    <View style={{ gap: 6 }}>
-      <View style={[styles.row, { alignItems: 'flex-end' }]}>
-        <View style={{ flex: 1 }}>
-          <Field
-            value={text}
-            onChangeText={setText}
-            onSubmitEditing={submit}
-            placeholder="Add an item, e.g. See the northern lights"
-            multiline={titles.length > 1}
-            blurOnSubmit={false}
-          />
-        </View>
-        <Button title={titles.length > 1 ? `Add ${titles.length}` : 'Add'} onPress={submit} disabled={!titles.length} loading={add.isPending} />
+    <View style={[styles.row, { gap: 8 }]}>
+      <View style={{ flex: 1 }}>
+        <Field
+          value={query}
+          onChangeText={setQuery}
+          placeholder={placeholder}
+          autoCorrect={false}
+          accessibilityLabel="Search this bucket"
+          // Custom buckets: Enter adds what you typed.
+          onSubmitEditing={() =>
+            custom && canManage && query.trim() && add.mutate([query.trim()], { onSuccess: () => setQuery('') })
+          }
+        />
       </View>
-      <ErrorText error={add.error} />
+      {query ? <Button title="Clear" variant="ghost" small onPress={() => setQuery('')} /> : null}
     </View>
+  );
+}
+
+function SectionBreak({ label }: { label: string }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.row, { gap: 10, marginTop: 8 }]}>
+      <Text style={{ color: t.muted, fontWeight: '700', fontSize: 14 }}>{label}</Text>
+      <View style={{ flex: 1, height: 1, backgroundColor: t.border }} />
+    </View>
+  );
+}
+
+/** TMDB matches not already in the bucket: tap to open the movie, + to drop it in the bucket. */
+function MovieResults({ bucket, query, items, canManage }: { bucket: Bucket; query: string; items: BucketItem[]; canManage: boolean }) {
+  const debounced = useDebounced(query, 350);
+  const search = useTmdbSearch(debounced);
+  const add = useAddMovieToBucket(bucket.id);
+  const open = useEnsureMovie();
+  const [adding, setAdding] = useState<number | null>(null);
+  // Movies added from this search stay put (with a ✓) until the search changes, so the cards
+  // below don't slide under your finger.
+  const [justAdded, setJustAdded] = useState<{ query: string; ids: Set<number> }>({ query: '', ids: new Set() });
+  const kept = justAdded.query === debounced ? justAdded.ids : new Set<number>();
+  const inBucket = useMemo(() => new Set(items.map((m) => m.item.tmdb_id)), [items]);
+  const results = search.data?.filter((r) => !inBucket.has(r.tmdb_id) || kept.has(r.tmdb_id));
+  const theme = THEMES[bucket.novelty].title.toLowerCase();
+
+  return (
+    <>
+      <SectionBreak label={canManage ? `View ${theme} or drop them in the bucket:` : `View ${theme}:`} />
+      {search.isFetching && !results?.length ? <Loading /> : null}
+      <ErrorText error={search.error ?? add.error ?? open.error} />
+      {results?.length === 0 && !search.isFetching ? <Empty>No other {theme} match.</Empty> : null}
+      <View style={{ gap: 8 }}>
+        {results?.map((r) => (
+          <TmdbCard
+            key={r.tmdb_id}
+            movie={r}
+            opening={open.isPending && open.variables?.tmdb_id === r.tmdb_id}
+            onOpen={() =>
+              open.mutate(r, {
+                onSuccess: (movieId) => router.push({ pathname: '/movies/[movieId]', params: { movieId, bucketId: bucket.id } }),
+              })
+            }
+            adding={adding === r.tmdb_id}
+            added={kept.has(r.tmdb_id)}
+            onAdd={
+              canManage
+                ? () => {
+                    setAdding(r.tmdb_id);
+                    add.mutate(r, {
+                      onSuccess: () => setJustAdded({ query: debounced, ids: new Set([...kept, r.tmdb_id]) }),
+                      onSettled: () => setAdding(null),
+                    });
+                  }
+                : undefined
+            }
+            bucketName={bucket.name}
+          />
+        ))}
+      </View>
+    </>
+  );
+}
+
+function TmdbCard({
+  movie: r,
+  onOpen,
+  opening,
+  onAdd,
+  adding,
+  added,
+  bucketName,
+}: {
+  movie: TmdbResult;
+  onOpen: () => void;
+  opening: boolean;
+  onAdd?: () => void;
+  adding: boolean;
+  added: boolean;
+  bucketName: string;
+}) {
+  const t = useTheme();
+  return (
+    <Card style={{ padding: 10 }}>
+      <View style={styles.row}>
+        <Pressable accessibilityRole="link" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={onOpen}>
+          <Poster path={r.poster_path} size={40} />
+          <View style={{ flex: 1 }}>
+            <Heading>{r.title}</Heading>
+            <Body muted style={{ fontSize: 13 }}>{r.release_year ?? 'Unknown year'}</Body>
+          </View>
+          {opening ? <ActivityIndicator /> : null}
+        </Pressable>
+        {added ? (
+          <Text style={{ color: t.accent, fontWeight: '700' }}>✓ Added</Text>
+        ) : onAdd ? (
+          <PlusButton onPress={onAdd} busy={adding} label={`Add ${r.title} to ${bucketName}`} />
+        ) : null}
+      </View>
+    </Card>
+  );
+}
+
+/** Custom buckets: what you typed, ready to add. */
+function CustomResult({ bucket, title, onAdded }: { bucket: Bucket; title: string; onAdded: () => void }) {
+  const add = useAddCustomItems(bucket.id);
+  return (
+    <>
+      <SectionBreak label="Drop it in the bucket:" />
+      <Card style={{ padding: 10 }}>
+        <View style={styles.row}>
+          <View style={{ flex: 1 }}>
+            <Heading>{title}</Heading>
+          </View>
+          <PlusButton onPress={() => add.mutate([title], { onSuccess: onAdded })} busy={add.isPending} label={`Add ${title} to ${bucket.name}`} />
+        </View>
+      </Card>
+      <ErrorText error={add.error} />
+    </>
+  );
+}
+
+function PlusButton({ onPress, busy, label }: { onPress: () => void; busy: boolean; label: string }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={8}
+      disabled={busy}
+      onPress={onPress}
+      style={{
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        borderWidth: 2,
+        borderColor: t.accent,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      {busy ? <ActivityIndicator color={t.accent} /> : <Text style={{ color: t.accent, fontSize: 24, fontWeight: '700', lineHeight: 26 }}>+</Text>}
+    </Pressable>
   );
 }
 
@@ -267,7 +414,7 @@ function ItemRow({ entry: m, done, onToggle, words }: { entry: BucketItem; done:
         <Pressable
           disabled={!isMovie}
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}
-          onPress={() => router.push({ pathname: '/movies/[movieId]', params: { movieId: m.item_id } })}
+          onPress={() => router.push({ pathname: '/movies/[movieId]', params: { movieId: m.item_id, bucketId: m.bucket_id } })}
         >
           {isMovie ? <Poster path={m.item.poster_path} size={40} /> : null}
           <View style={{ flex: 1 }}>
@@ -370,6 +517,7 @@ function ContestBody({
 
       {view === 'points' ? (
         <View style={{ gap: 8 }}>
+          {items.length > 0 && !items.some(matchesFilter) ? <Empty>Nothing in this contest matches.</Empty> : null}
           {items.filter(matchesFilter).map((m) => (
             <MovieRow
               key={m.bucket_item_id}
@@ -498,7 +646,7 @@ function MovieRow({
       <View style={styles.row}>
         <Pressable
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}
-          onPress={() => router.push({ pathname: '/movies/[movieId]', params: { movieId: m.item_id } })}
+          onPress={() => router.push({ pathname: '/movies/[movieId]', params: { movieId: m.item_id, bucketId: m.bucket_id } })}
         >
           <Poster path={m.item.poster_path} size={compact ? 32 : 40} />
           <View style={{ flex: 1 }}>

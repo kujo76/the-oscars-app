@@ -110,6 +110,8 @@ Done (themes and drops, 2026-11-30):
 - [x] **Bucket page without an Edit page**: managers add a movie with the search right under the
   progress bar (custom: quick-add); a ⋯ menu at the right of the filter pills has Add multiple
   (the bulk add / paste page), Categories & nominations (contests) and Edit details.
+- [x] **Bucket search**: filters the list first, then TMDB results to open or add (+); the movie
+  page adds to the current bucket, a different bucket, or a new one (2026-12-03).
 - [x] **Popular buckets: Best Picture Winners** (98 winners, Wikidata + TMDB, stored in
   `data/suggested/`; rebuild with `scripts/build-best-picture.py` after each ceremony). Preview
   shows how many you've already seen; Add to my buckets makes your own copy.

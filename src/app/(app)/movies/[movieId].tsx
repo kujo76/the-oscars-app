@@ -1,13 +1,16 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { AddToBucket } from '@/components/AddToBucket';
 import { StarRating } from '@/components/StarRating';
 import { Body, Button, Card, Empty, ErrorText, Field, Heading, Loading, Poster, Screen, styles } from '@/components/ui';
 import { useItem, useItemActivity, useSaveReview, useToggleDone } from '@/lib/api';
 import { useUserId } from '@/lib/auth';
 
+/** A movie: mark it seen, rate and review it, add it to buckets, and see what others thought. */
 export default function MovieDetail() {
-  const { movieId } = useLocalSearchParams<{ movieId: string }>();
+  // bucketId: the bucket this was opened from, offered as "Add to {bucket}".
+  const { movieId, bucketId } = useLocalSearchParams<{ movieId: string; bucketId?: string }>();
   const userId = useUserId();
   const movie = useItem(movieId);
   const logs = useItemActivity(movieId);
@@ -50,6 +53,8 @@ export default function MovieDetail() {
         loading={toggle.isPending}
         onPress={() => toggle.mutate({ itemId: movieId, watched: !mine })}
       />
+
+      <AddToBucket item={movie.data} contextBucketId={bucketId} />
 
       <Heading>Your rating & review</Heading>
       <StarRating value={rating} onChange={(v) => { setRating(v); setSaved(false); }} size={34} />

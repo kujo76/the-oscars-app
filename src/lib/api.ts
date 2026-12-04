@@ -442,6 +442,40 @@ export function useAddMovieToBucket(bucketId: string) {
   });
 }
 
+/** Add an existing item to any bucket you manage (e.g. from the movie page). */
+export function useAddItemToBucket() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ bucketId, itemId }: { bucketId: string; itemId: string }) =>
+      unwrap(await supabase.rpc('add_bucket_items', { p_bucket: bucketId, p_item_ids: [itemId] })) as number,
+    onSuccess: (_d, { bucketId }) => {
+      qc.invalidateQueries({ queryKey: ['bucket-items', bucketId] });
+      qc.invalidateQueries({ queryKey: ['leaderboard', bucketId] });
+      qc.invalidateQueries({ queryKey: ['buckets'] });
+      qc.invalidateQueries({ queryKey: ['my-drops'] });
+    },
+  });
+}
+
+/**
+ * Buckets in a theme you can change: your own, ones you created, and contests in groups you
+ * admin. (Invited bucket managers aren't in the UI yet.)
+ */
+export function useManageableBuckets(novelty: Novelty) {
+  const userId = useUserId();
+  const buckets = useMyBuckets();
+  const groups = useMyGroups();
+  const adminOf = new Set(groups.data?.filter((g) => g.role !== 'member').map((g) => g.id));
+  return {
+    ...buckets,
+    data: buckets.data?.filter(
+      (b) =>
+        b.novelty === novelty &&
+        (b.owner_user_id === userId || b.created_by === userId || (b.group_id != null && adminOf.has(b.group_id))),
+    ),
+  };
+}
+
 /** Custom buckets: add free-text items (one per title). */
 export function useAddCustomItems(bucketId: string) {
   const invalidate = useInvalidateBucket(bucketId);
@@ -632,6 +666,11 @@ async function ensureMovies(results: TmdbResult[]): Promise<Map<number, string>>
     }),
   );
   return ids;
+}
+
+/** Cache one TMDB result as a movie (so it has a page) and return its id. */
+export function useEnsureMovie() {
+  return useMutation({ mutationFn: async (m: TmdbResult) => (await ensureMovies([m])).get(m.tmdb_id)! });
 }
 
 export function useBulkAddMovies(bucketId: string) {
