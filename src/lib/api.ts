@@ -419,6 +419,7 @@ function useInvalidateBucket(bucketId: string) {
     qc.invalidateQueries({ queryKey: ['nominations', bucketId] });
     qc.invalidateQueries({ queryKey: ['leaderboard', bucketId] });
     qc.invalidateQueries({ queryKey: ['buckets'] });
+    qc.invalidateQueries({ queryKey: ['my-drops'] });
   };
 }
 

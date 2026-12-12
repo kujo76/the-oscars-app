@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams, useNavigation } from 'expo-router'
 import { type ReactNode, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { MoreMenu, type MenuItem } from '@/components/MoreMenu';
-import { Body, Button, Card, Empty, ErrorText, Field, Heading, Loading, Pill, Poster, Screen, styles, useTheme } from '@/components/ui';
+import { Body, Button, Card, ConfirmDialog, Empty, ErrorText, Field, Heading, Loading, Pill, Poster, Screen, styles, useTheme } from '@/components/ui';
 import {
   useAddCustomItems,
   useAddMovieToBucket,
@@ -15,6 +15,7 @@ import {
   useGroup,
   useMyActivity,
   useNominations,
+  useRemoveBucketItem,
   useToggleDone,
 } from '@/lib/api';
 import { doneWords, formatPoints } from '@/lib/format';
@@ -63,6 +64,9 @@ export default function BucketScreen() {
   const navigation = useNavigation();
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
+  const [removing, setRemoving] = useState(false);
+  const [toRemove, setToRemove] = useState<BucketItem | null>(null);
+  const remove = useRemoveBucketItem(bucketId);
 
   const done = useMemo(() => new Set(activity.data?.map((w) => w.item_id)), [activity.data]);
 
@@ -76,6 +80,8 @@ export default function BucketScreen() {
   const searching = query.trim().length >= 2;
   const shownCount = items.data?.filter(matchesFilter).length ?? 0;
   const onToggle = (m: BucketItem) => toggle.mutate({ itemId: m.item_id, watched: !done.has(m.item_id) });
+  const onRemove = removing && canManage ? setToRemove : undefined;
+  const menu = canManage ? <MoreMenu items={manageMenu(b, () => setRemoving(true))} /> : null;
 
   return (
     <Screen>
@@ -106,6 +112,7 @@ export default function BucketScreen() {
       )}
 
       <SearchField bucket={b} canManage={canManage} query={query} setQuery={setQuery} />
+      {onRemove ? <RemoveBar bucket={b} onDone={() => setRemoving(false)} /> : null}
 
       {scoring ? (
         <ContestBody
@@ -116,7 +123,8 @@ export default function BucketScreen() {
           setFilter={setFilter}
           matchesFilter={matchesFilter}
           onToggle={onToggle}
-          menu={canManage ? <MoreMenu items={manageMenu(b)} /> : null}
+          onRemove={onRemove}
+          menu={menu}
         />
       ) : (
         <>
@@ -132,19 +140,41 @@ export default function BucketScreen() {
                   ).map(([f, label]) => <Pill key={f} label={label} active={filter === f} onPress={() => setFilter(f)} />)
                 : null}
               <View style={{ flex: 1 }} />
-              {canManage ? <MoreMenu items={manageMenu(b)} /> : null}
+              {menu}
             </View>
           ) : null}
           <View style={{ gap: 8 }}>
             {items.data?.filter(matchesFilter).map((m) => (
-              <ItemRow key={m.bucket_item_id} entry={m} done={done.has(m.item_id)} onToggle={() => onToggle(m)} words={words} />
+              <ItemRow
+                key={m.bucket_item_id}
+                entry={m}
+                done={done.has(m.item_id)}
+                onToggle={() => onToggle(m)}
+                onRemove={onRemove && (() => onRemove(m))}
+                words={words}
+              />
             ))}
           </View>
         </>
       )}
 
       {items.isLoading ? <Loading /> : null}
-      <ErrorText error={items.error ?? toggle.error} />
+      <ErrorText error={items.error ?? toggle.error ?? remove.error} />
+      <ConfirmDialog
+        visible={!!toRemove}
+        title={`Remove ${b.novelty === 'movie' ? 'movie' : 'item'}?`}
+        message={
+          toRemove
+            ? `Remove ${toRemove.item.title}${scoring ? ' and its nominations' : ''} from ${b.name}?` +
+              (b.novelty === 'movie' ? ' Anyone who has seen it keeps it in their drops.' : '')
+            : ''
+        }
+        confirmLabel="Remove"
+        destructive
+        loading={remove.isPending}
+        onCancel={() => setToRemove(null)}
+        onConfirm={() => toRemove && remove.mutate(toRemove.bucket_item_id, { onSettled: () => setToRemove(null) })}
+      />
       {items.data?.length === 0 && !query ? (
         <Empty>
           {canManage
@@ -168,15 +198,27 @@ export default function BucketScreen() {
   );
 }
 
-/** The ⋯ menu for managers: bulk add, scoring setup (contests), and the bucket's details. */
-function manageMenu(b: Bucket): MenuItem[] {
+/** The ⋯ menu for managers: bulk add, remove, scoring setup (contests), and the bucket's details. */
+function manageMenu(b: Bucket, startRemoving: () => void): MenuItem[] {
   const go = (tab?: 'categories' | 'details') =>
     router.push({ pathname: '/buckets/[bucketId]/manage', params: tab ? { bucketId: b.id, tab } : { bucketId: b.id } });
   return [
     { label: 'Add multiple', onPress: () => go() },
+    { label: b.novelty === 'movie' ? 'Remove movies' : 'Remove items', onPress: startRemoving },
     ...(b.scoring_enabled ? [{ label: 'Categories & nominations', onPress: () => go('categories') }] : []),
     { label: 'Edit details', onPress: () => go('details') },
   ];
+}
+
+/** Shown while removing: the rows' checks turn into ✕ buttons until Done. */
+function RemoveBar({ bucket, onDone }: { bucket: Bucket; onDone: () => void }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.row, { borderWidth: 1, borderColor: t.danger, borderRadius: 10, paddingVertical: 6, paddingHorizontal: 12 }]}>
+      <Body style={{ flex: 1, fontSize: 14 }}>Tap ✕ to remove {bucket.novelty === 'movie' ? 'a movie' : 'an item'} from this bucket.</Body>
+      <Button title="Done" small onPress={onDone} />
+    </View>
+  );
 }
 
 function ProgressCard({ items, done, words }: { items: BucketItem[]; done: Set<string>; words: ReturnType<typeof doneWords> }) {
@@ -406,7 +448,19 @@ function PlusButton({ onPress, busy, label }: { onPress: () => void; busy: boole
 }
 
 /** A list row: poster (movies), title, and the check. Movies open their page when tapped. */
-function ItemRow({ entry: m, done, onToggle, words }: { entry: BucketItem; done: boolean; onToggle: () => void; words: ReturnType<typeof doneWords> }) {
+function ItemRow({
+  entry: m,
+  done,
+  onToggle,
+  onRemove,
+  words,
+}: {
+  entry: BucketItem;
+  done: boolean;
+  onToggle: () => void;
+  onRemove?: () => void;
+  words: ReturnType<typeof doneWords>;
+}) {
   const isMovie = m.item.novelty === 'movie';
   return (
     <Card style={{ padding: 10 }}>
@@ -422,9 +476,28 @@ function ItemRow({ entry: m, done, onToggle, words }: { entry: BucketItem; done:
             {isMovie && m.item.release_year ? <Body muted style={{ fontSize: 13 }}>{m.item.release_year}</Body> : null}
           </View>
         </Pressable>
-        <Check checked={done} onPress={onToggle} label={`${words.Done}: ${m.item.title}`} />
+        {onRemove ? (
+          <RemoveButton onPress={onRemove} label={`Remove ${m.item.title}`} />
+        ) : (
+          <Check checked={done} onPress={onToggle} label={`${words.Done}: ${m.item.title}`} />
+        )}
       </View>
     </Card>
+  );
+}
+
+function RemoveButton({ onPress, label }: { onPress: () => void; label: string }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={8}
+      onPress={onPress}
+      style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: t.danger, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Text style={{ color: t.danger, fontSize: 18, fontWeight: '800' }}>✕</Text>
+    </Pressable>
   );
 }
 
@@ -465,6 +538,7 @@ function ContestBody({
   setFilter,
   matchesFilter,
   onToggle,
+  onRemove,
   menu,
 }: {
   bucket: Bucket;
@@ -474,6 +548,7 @@ function ContestBody({
   setFilter: (f: Filter) => void;
   matchesFilter: (m: BucketItem) => boolean;
   onToggle: (m: BucketItem) => void;
+  onRemove?: (m: BucketItem) => void;
   menu: ReactNode;
 }) {
   const t = useTheme();
@@ -524,6 +599,7 @@ function ContestBody({
               entry={m}
               seen={done.has(m.item_id)}
               onToggle={() => onToggle(m)}
+              onRemove={onRemove && (() => onRemove(m))}
               detail={[
                 m.item.release_year,
                 m.nomination_count ? `${m.nomination_count} nomination${m.nomination_count === 1 ? '' : 's'}` : null,
@@ -540,6 +616,7 @@ function ContestBody({
           seen={done}
           matchesFilter={matchesFilter}
           onToggle={onToggle}
+          onRemove={onRemove}
           loading={categories.isLoading || nominations.isLoading}
         />
       )}
@@ -555,6 +632,7 @@ function ByCategory({
   seen,
   matchesFilter,
   onToggle,
+  onRemove,
   loading,
 }: {
   entries: BucketItem[];
@@ -564,6 +642,7 @@ function ByCategory({
   seen: Set<string>;
   matchesFilter: (m: BucketItem) => boolean;
   onToggle: (m: BucketItem) => void;
+  onRemove?: (m: BucketItem) => void;
   loading: boolean;
 }) {
   const t = useTheme();
@@ -614,6 +693,7 @@ function ByCategory({
                 entry={r.entry}
                 seen={seen.has(r.entry.item_id)}
                 onToggle={() => onToggle(r.entry)}
+                onRemove={onRemove && (() => onRemove(r.entry))}
                 detail={[r.label]}
                 compact
               />
@@ -630,12 +710,14 @@ function MovieRow({
   entry: m,
   seen,
   onToggle,
+  onRemove,
   detail,
   compact,
 }: {
   entry: BucketItem;
   seen: boolean;
   onToggle: () => void;
+  onRemove?: () => void;
   detail: (string | number | null | undefined)[];
   compact?: boolean;
 }) {
@@ -659,7 +741,11 @@ function MovieRow({
             {compact ? <Text style={{ color: t.muted, fontSize: 11 }}>total</Text> : null}
           </View>
         </Pressable>
-        <Check checked={seen} onPress={onToggle} label={`Seen ${m.item.title}`} />
+        {onRemove ? (
+          <RemoveButton onPress={onRemove} label={`Remove ${m.item.title}`} />
+        ) : (
+          <Check checked={seen} onPress={onToggle} label={`Seen ${m.item.title}`} />
+        )}
       </View>
     </Card>
   );
