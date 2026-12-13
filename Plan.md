@@ -116,7 +116,16 @@ Done (themes and drops, 2026-11-30):
   `data/suggested/`; rebuild with `scripts/build-best-picture.py` after each ceremony). Preview
   shows how many you've already seen; Add to my buckets makes your own copy.
 
+Done (2026-12-12):
+- [x] **Remove from the bucket page**: ⋯ › Remove movies turns the checks into ✕ (with a confirm).
+- [x] **App admin: People and "view as"**: admins add people who haven't signed up (e.g. past
+  contestants), put them in groups, and view the app as them to enter what they've seen. Linking
+  an email later makes the account theirs (they sign in with it and find their history); if they
+  already signed up, merge the added person into their account. Every admin action is logged.
+
 Next:
+- [ ] **Enter historical contests** (2024, 2025, 2026) with past contestants as added people, so
+  the 2027 contest starts with everyone's earlier films
 - [ ] **3. Add people and the Crew**: add people to a bucket from the bucket page (pick from your
   Crew, or invite by email/link); invitations must be accepted (pending until then, can be
   declined); accepting adds both people to each other's Crew; a Crew list to manage contacts;

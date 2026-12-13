@@ -3,6 +3,37 @@
 Where things stand after Phase 2 steps 1–2 (buckets) and the themes/drops redesign. Read with
 [Plan.md](Plan.md) (vision, roadmap, decisions) and [README.md](README.md) (setup, data model).
 
+## Latest: remove button, app admin, people and "view as" (2026-12-12)
+
+- **Remove from a bucket**: ⋯ › **Remove movies** (or Remove items) turns each row's check into
+  a ✕ with a confirm, until **Done**. Works in plain lists and both contest views.
+- **App admins** (`profiles.is_app_admin`; badger@noveltybuckets.com locally) get a **People**
+  button on Home → `/admin`:
+  - **Add a person** (name, optional email): a real auth user created by the new `admin` Edge
+    Function, with a placeholder `…@people.noveltybuckets.invalid` address until an email is
+    linked (`profiles.email` stays null; `profiles.added_by` marks them).
+  - Person page (`/admin/[userId]`): rename, **Groups** (tap to add/remove; owners can't be
+    removed), **View the app as …**, **Email** (link/change; if the address already has an
+    account, offers to merge), **Already signed up?** (merge into any account), **Delete**.
+  - **View as**: the Edge Function issues a one-time sign-in token for that person (nothing is
+    emailed); the admin's own session is set aside in local storage (`novelty-view-as`) and a
+    bar at the top says "Viewing as …" with **Back to admin** (ends the borrowed session and
+    restores the admin's). Admins can't view as other admins.
+  - **Linking an email** makes the account theirs: signing in with Google or an email link at
+    that address opens it, with everything entered for them. **Merge** (`admin_merge_person`)
+    moves seen history (keeping the real account's entry on overlap, filling in a missing
+    rating/review), groups, bucket memberships and ownership, then deletes the added user.
+  - Every admin action is logged in `admin_actions`.
+- Migration `20261212000000_app_admin.sql` (applied locally; backup first at
+  `private/backups/pre-app-admin-20261212.dump`). A trigger stops anyone making themselves an
+  admin. `tests/admin.test.ts` covers access, the trigger, groups and merging (35 tests pass).
+- Verified in the browser: added a person, put them in Test Group, viewed as them and dropped a
+  movie, went back, linked an email, hit the "already signed up" merge, deleted a person. Test
+  people and the test drop were removed afterwards.
+- **Run locally**: OrbStack, `npx supabase start`, and `npx supabase functions serve --env-file
+  supabase/functions/.env` (the edge runtime container doesn't stay up on its own here).
+- Hosted: deploy the `admin` function and set `is_app_admin` for your account (see README).
+
 ## Latest: bucket search and "Add to a bucket" (2026-12-03, no database changes)
 
 - **Bucket search** (everyone): one box under the progress bar filters the bucket's list as you

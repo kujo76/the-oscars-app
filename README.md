@@ -25,6 +25,8 @@ current state of work.
 | A nomination (an item can have several per category) | `nominations` |
 | Item points = nomination weights if nominated, else flat/extra points | `bucket_item_points` view |
 | Score per participant | `bucket_leaderboard` view |
+| App admins (`profiles.is_app_admin`) and people an admin added (`profiles.added_by`) | `profiles`, `admin_*` functions |
+| What admins did (added people, linked emails, viewed as someone) | `admin_actions` |
 
 Seen is seen: a movie check-off counts in every bucket and contest containing that movie.
 Custom items belong to one bucket. A contest is a bucket with scoring on (usually group-owned).
@@ -36,7 +38,7 @@ src/app/                Expo Router screens ((app)/ requires sign-in; buckets/ h
 src/lib/                Supabase client, auth, data hooks (api.ts), types
 src/components/         UI kit, invite input, star rating
 supabase/migrations/    Schema + RLS + scoring views
-supabase/functions/     tmdb-search, send-invites
+supabase/functions/     tmdb-search, send-invites, admin
 tests/                  Scoring regression, RLS, bucket and parser tests (in-memory Postgres via PGlite)
 scripts/                extract-2024.py (private xlsx → fixtures), import-2024.ts (demo contest)
 data/                   Public/structural data (e.g. oscars-2024.json: categories, weights, nominations)
@@ -62,7 +64,10 @@ npx supabase db push                     # applies supabase/migrations
 npx supabase secrets set TMDB_READ_TOKEN=... RESEND_API_KEY=... INVITE_FROM_EMAIL="Novelty Buckets <invites@yourdomain.com>"
 npx supabase functions deploy tmdb-search
 npx supabase functions deploy send-invites
+npx supabase functions deploy admin
 ```
+Make yourself an app admin (SQL editor, after signing in once):
+`update profiles set is_app_admin = true where email = 'you@example.com';`
 
 ### 3. Run the app
 ```sh

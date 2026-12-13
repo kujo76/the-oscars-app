@@ -1,6 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { Text, View } from 'react-native';
 import { Body, Button, Card, Empty, ErrorText, Heading, Loading, Screen, styles } from '@/components/ui';
+import { useIsAppAdmin, useViewingAs } from '@/lib/admin';
 import { useMyBuckets, useMyDrops, useMyGroups } from '@/lib/api';
 import { signOut } from '@/lib/auth';
 import { THEME_ORDER, THEMES } from '@/lib/themes';
@@ -9,11 +10,23 @@ import type { Novelty } from '@/lib/types';
 /** Home: your themes (each opens its section of drops and buckets), then your groups. */
 export default function Home() {
   const groups = useMyGroups();
+  const isAdmin = useIsAppAdmin();
+  const viewingAs = useViewingAs();
 
   return (
     <Screen>
       <Stack.Screen
-        options={{ headerRight: () => <Button title="Sign out" variant="ghost" small onPress={() => signOut()} /> }}
+        options={{
+          // While viewing as someone, the bar at the top is the way out instead.
+          headerRight: viewingAs
+            ? undefined
+            : () => (
+                <View style={styles.row}>
+                  {isAdmin ? <Button title="People" variant="ghost" small onPress={() => router.push('/admin')} /> : null}
+                  <Button title="Sign out" variant="ghost" small onPress={() => signOut()} />
+                </View>
+              ),
+        }}
       />
 
       <Heading right={<Button title="Create a bucket" small onPress={() => router.push('/buckets/new')} />}>Your themes</Heading>
