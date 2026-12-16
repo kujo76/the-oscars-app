@@ -24,7 +24,6 @@ if (!groupId || !SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !TMDB_READ_TOKEN)
 const fixture: Fixture = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'data', 'oscars-2024.json'), 'utf8'));
 const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped client (no generated DB types)
 function check(res: { data: any; error: { message: string } | null }, what: string): any {
   if (res.error) throw new Error(`${what}: ${res.error.message}`);
   if (res.data == null) throw new Error(`${what}: no data`);

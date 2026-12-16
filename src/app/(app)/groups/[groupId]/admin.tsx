@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { InviteInput, InviteResults, shareLink, type InviteList } from '@/components/InviteInput';
 import { Body, Button, Card, ConfirmDialog, Empty, ErrorText, Field, Heading, Loading, Screen, styles } from '@/components/ui';
@@ -17,6 +17,7 @@ import {
 } from '@/lib/api';
 import { useUserId } from '@/lib/auth';
 import type { GroupMember } from '@/lib/types';
+import { useSyncedState } from '@/lib/useSyncedState';
 
 export default function GroupAdmin() {
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
@@ -32,18 +33,12 @@ export default function GroupAdmin() {
   const setRole = useSetMemberRole(groupId);
   const removeMember = useRemoveMember(groupId);
 
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
+  const [name, setName] = useSyncedState(group.data?.name ?? '');
+  const [description, setDescription] = useSyncedState(group.data?.description ?? '');
   const [newInvites, setNewInvites] = useState<InviteList>({ emails: [], phones: [] });
   const [toRemove, setToRemove] = useState<GroupMember | null>(null);
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    if (group.data) {
-      setName(group.data.name);
-      setDescription(group.data.description);
-    }
-  }, [group.data]);
 
   if (group.isLoading || members.isLoading) return <Loading />;
   if (!group.data) return <Screen><ErrorText error={group.error ?? 'Group not found'} /></Screen>;

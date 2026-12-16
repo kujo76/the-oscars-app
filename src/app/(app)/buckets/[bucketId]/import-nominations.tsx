@@ -193,7 +193,6 @@ export default function ImportNominations() {
         { onSuccess: (n) => setDone(n), onSettled: () => setConfirming(false) },
       );
 
-    let lastCategory = '';
     return (
       <Screen>
         <Stack.Screen options={{ title: 'Review nominations' }} />
@@ -218,8 +217,8 @@ export default function ImportNominations() {
           </Card>
         ) : null}
         {review.rows.map((r, i) => {
-          const header = r.category.id !== lastCategory ? r.category : null;
-          lastCategory = r.category.id;
+          // A heading above the first row of each category.
+          const header = i === 0 || review.rows[i - 1].category.id !== r.category.id ? r.category : null;
           const chosen: MatchChoice | null =
             r.resolved.kind === 'contest' ? r.resolved.cm.item : r.resolved.kind === 'tmdb' ? r.resolved.movie : null;
           return (

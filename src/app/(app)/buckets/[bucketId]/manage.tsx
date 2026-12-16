@@ -1,5 +1,5 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { MovieSearch, movieLabel } from '@/components/MovieSearch';
 import {
@@ -40,6 +40,7 @@ import {
 import { formatPoints } from '@/lib/format';
 import { OSCAR_CATEGORIES } from '@/lib/oscarTemplate';
 import type { Bucket, Category, BucketItem, Nomination, TmdbResult } from '@/lib/types';
+import { useSyncedState } from '@/lib/useSyncedState';
 
 type Tab = 'items' | 'categories' | 'details';
 
@@ -143,8 +144,7 @@ function MoviesTab({ contest }: { contest: Bucket }) {
 function BucketItemRow({ movie, contest, onRemove }: { movie: BucketItem; contest: Bucket; onRemove: () => void }) {
   const update = useUpdateBucketItem(contest.id);
   const asText = (v: number | null) => (v == null ? '' : String(v));
-  const [flat, setFlat] = useState(asText(movie.flat_points));
-  useEffect(() => setFlat(asText(movie.flat_points)), [movie.flat_points]);
+  const [flat, setFlat] = useSyncedState(asText(movie.flat_points));
   const nominated = movie.nomination_count > 0;
 
   // Blank = use the contest's extra points; a number overrides it for this movie.
@@ -196,8 +196,7 @@ function BucketItemRow({ movie, contest, onRemove }: { movie: BucketItem; contes
 
 function ExtraPointsSetting({ contest }: { contest: Bucket }) {
   const update = useUpdateBucket(contest.id);
-  const [value, setValue] = useState(String(contest.extra_points));
-  useEffect(() => setValue(String(contest.extra_points)), [contest.extra_points]);
+  const [value, setValue] = useSyncedState(String(contest.extra_points));
   const parsed = Number(value);
   const dirty = value.trim() !== '' && !Number.isNaN(parsed) && parsed !== contest.extra_points;
   return (
@@ -291,8 +290,7 @@ function CategoryCard({ category, contest }: { category: Category; contest: Buck
   const [picking, setPicking] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [label, setLabel] = useState('');
-  const [weight, setWeight] = useState(String(category.weight));
-  useEffect(() => setWeight(String(category.weight)), [category.weight]);
+  const [weight, setWeight] = useSyncedState(String(category.weight));
 
   const noms = nominations.data?.filter((n) => n.category_id === category.id) ?? [];
   const movieByCm = new Map(movies.data?.map((m) => [m.bucket_item_id, m]));
@@ -393,8 +391,7 @@ function NominationRow({
 }) {
   const t = useTheme();
   const update = useUpdateNomination(bucketId);
-  const [label, setLabel] = useState(nomination.nominee_label ?? '');
-  useEffect(() => setLabel(nomination.nominee_label ?? ''), [nomination.nominee_label]);
+  const [label, setLabel] = useSyncedState(nomination.nominee_label ?? '');
   const commit = () => {
     if (label.trim() !== (nomination.nominee_label ?? '')) update.mutate({ id: nomination.id, nomineeLabel: label });
   };
@@ -467,13 +464,9 @@ function CustomItemsTab({ bucket }: { bucket: Bucket }) {
 function DetailsTab({ bucket }: { bucket: Bucket }) {
   const update = useUpdateBucket(bucket.id);
   const del = useDeleteBucket();
-  const [name, setName] = useState(bucket.name);
-  const [description, setDescription] = useState(bucket.description ?? '');
+  const [name, setName] = useSyncedState(bucket.name);
+  const [description, setDescription] = useSyncedState(bucket.description ?? '');
   const [confirmDelete, setConfirmDelete] = useState(false);
-  useEffect(() => {
-    setName(bucket.name);
-    setDescription(bucket.description ?? '');
-  }, [bucket.name, bucket.description]);
   const dirty = name.trim() !== bucket.name || description.trim() !== (bucket.description ?? '');
 
   return (

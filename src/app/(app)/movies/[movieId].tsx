@@ -1,11 +1,12 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { AddToBucket } from '@/components/AddToBucket';
 import { StarRating } from '@/components/StarRating';
 import { Body, Button, Card, Empty, ErrorText, Field, Heading, Loading, Poster, Screen, styles } from '@/components/ui';
 import { useItem, useItemActivity, useSaveReview, useToggleDone } from '@/lib/api';
 import { useUserId } from '@/lib/auth';
+import { useSyncedState } from '@/lib/useSyncedState';
 
 /** A movie: mark it seen, rate and review it, add it to buckets, and see what others thought. */
 export default function MovieDetail() {
@@ -19,14 +20,10 @@ export default function MovieDetail() {
 
   const mine = logs.data?.find((l) => l.user_id === userId);
   const others = logs.data?.filter((l) => l.user_id !== userId) ?? [];
-  const [rating, setRating] = useState<number | null>(null);
-  const [review, setReview] = useState('');
+  const [rating, setRating] = useSyncedState<number | null>(mine?.rating ?? null);
+  const [review, setReview] = useSyncedState(mine?.review ?? '');
   const [saved, setSaved] = useState(false);
 
-  useEffect(() => {
-    setRating(mine?.rating ?? null);
-    setReview(mine?.review ?? '');
-  }, [mine?.rating, mine?.review]);
 
   if (movie.isLoading) return <Loading />;
   if (!movie.data) return <Screen><ErrorText error={movie.error ?? 'Movie not found'} /></Screen>;
