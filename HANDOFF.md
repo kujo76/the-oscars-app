@@ -3,6 +3,21 @@
 Where things stand after Phase 2 steps 1–2 (buckets) and the themes/drops redesign. Read with
 [Plan.md](Plan.md) (vision, roadmap, decisions) and [README.md](README.md) (setup, data model).
 
+## Latest: lint, 2024 contestants added, bulk email linking (2026-12-15)
+
+- **ESLint** set up (`npm run lint`, `eslint.config.js`, eslint-config-expo) and clean. Fixes it
+  prompted: form fields mirroring saved values now reset during render (`useSyncedState`)
+  rather than in an effect; nomination review headings no longer mutate a variable in render.
+- **All 27 contestants from the 2024 spreadsheet added** as people (no email, no groups yet)
+  with `scripts/add-people.ts`. "Kris J." may be the user (merge into badger if so).
+- `scripts/add-people.ts` also **links emails in bulk** (`[{ name, email }]`): links emails for
+  added people, adds new names, and lists anyone who already signed up with that email to merge
+  in the app.
+- **Verified locally**: an added person with a seen movie and a rating, email linked, then a
+  real email-link sign-in at that address → same account, their name, movie and rating. Google
+  sign-in relies on Supabase linking a Google identity to the existing confirmed email (not
+  testable locally without Google credentials; check once OAuth is set up).
+
 ## Latest: remove button, app admin, people and "view as" (2026-12-12)
 
 - **Remove from a bucket**: ⋯ › **Remove movies** (or Remove items) turns each row's check into

@@ -81,11 +81,14 @@ npm run web               # http://localhost:8081
 
 ### Add people who haven't signed up
 App admins can add people one at a time under **People**. To add a list (e.g. past
-contestants), with a JSON file of names:
+contestants), or link their emails once you have them, with a JSON file of names
+(`["Celeste S.", …]`) or names and emails (`[{ "name": "Celeste S.", "email": "…" }, …]`):
 ```sh
-SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/add-people.ts private/oscars-2024-contestants.json you@example.com
+SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/add-people.ts people.json you@example.com
 ```
-Existing names are skipped, so it's safe to re-run.
+New names are added; people an admin added get the email linked, so signing in with it opens
+their account and history. Anyone whose email is already someone else's account is listed to
+merge in the app (People › the person › Already signed up?). Safe to re-run.
 
 ### Optional: load the 2024 contest as a demo
 Create a group in the app, copy its id from the URL, then:
@@ -94,6 +97,7 @@ SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... TMDB_READ_TOKEN=... node scripts/
 ```
 
 ## Development
+`npm run lint` (ESLint with eslint-config-expo), `npm run typecheck`, `npm test`.
 ```sh
 npm test            # scoring regression (reproduces the 2024 spreadsheet) + RLS tests
                     # the contestant leaderboard check skips unless private/oscars-2024-contestants.json exists
