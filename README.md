@@ -79,6 +79,14 @@ npm run web               # http://localhost:8081
 ### 4. Deploy the PWA
 `npm run build:web` writes a static site to `dist/`. `vercel.json` (Vercel) and `public/_redirects` (Netlify) already set up the single-page-app rewrites. Set the `EXPO_PUBLIC_*` env vars in your hosting provider. On a phone, open the site and choose **Add to Home Screen**.
 
+### Add people who haven't signed up
+App admins can add people one at a time under **People**. To add a list (e.g. past
+contestants), with a JSON file of names:
+```sh
+SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/add-people.ts private/oscars-2024-contestants.json you@example.com
+```
+Existing names are skipped, so it's safe to re-run.
+
 ### Optional: load the 2024 contest as a demo
 Create a group in the app, copy its id from the URL, then:
 ```sh
