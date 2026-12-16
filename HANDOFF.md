@@ -9,7 +9,9 @@ Where things stand after Phase 2 steps 1–2 (buckets) and the themes/drops rede
   prompted: form fields mirroring saved values now reset during render (`useSyncedState`)
   rather than in an effect; nomination review headings no longer mutate a variable in render.
 - **All 27 contestants from the 2024 spreadsheet added** as people (no email, no groups yet)
-  with `scripts/add-people.ts`. "Kris J." may be the user (merge into badger if so).
+  with `scripts/add-people.ts`. "Kris J." is the user's real account (badger and tester are test accounts; don't merge
+  Kris J. into badger). When the user links their real email to Kris J., make that account an
+  app admin (`is_app_admin`).
 - `scripts/add-people.ts` also **links emails in bulk** (`[{ name, email }]`): links emails for
   added people, adds new names, and lists anyone who already signed up with that email to merge
   in the app.
