@@ -6,7 +6,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders, json } from '../_shared/cors.ts';
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY');
-const INVITE_FROM = Deno.env.get('INVITE_FROM_EMAIL') ?? 'Novelty Buckets <onboarding@resend.dev>';
+const INVITE_FROM = Deno.env.get('INVITE_FROM_EMAIL') ?? 'Bucketier <onboarding@resend.dev>';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
   if (error) return json({ error: error.message }, 403);
 
   const { data: group } = await supabase.from('groups').select('name').eq('id', groupId).single();
-  const groupName = group?.name ?? 'a Novelty Buckets group';
+  const groupName = group?.name ?? 'a Bucketier group';
   const inviter = (user.user_metadata?.full_name as string | undefined) ?? user.email ?? 'A friend';
   const base = appUrl.replace(/\/$/, '');
 

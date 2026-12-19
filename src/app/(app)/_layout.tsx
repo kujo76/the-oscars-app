@@ -67,7 +67,7 @@ export default function AppLayout() {
         headerLeft: route.name !== 'index' && !navigation.canGoBack() ? () => <HomeButton /> : undefined,
       })}
     >
-      <Stack.Screen name="index" options={{ title: 'Novelty Buckets' }} />
+      <Stack.Screen name="index" options={{ title: 'Bucketier' }} />
       </Stack>
     </View>
   );

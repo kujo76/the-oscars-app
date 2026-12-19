@@ -1,7 +1,7 @@
 // Minimal service worker: makes the app installable and caches the static shell.
 // Hashed bundles under /_expo/ are cached forever; pages are network-first so new
 // deploys show up immediately. API calls (Supabase, TMDB) are never cached.
-const CACHE = 'novelty-buckets-v1';
+const CACHE = 'bucketier-v1';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => {

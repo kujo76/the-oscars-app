@@ -11,7 +11,7 @@ import { corsHeaders, json } from '../_shared/cors.ts';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Added people get an address that can never receive mail until a real one is linked. */
-const placeholderEmail = () => `person-${crypto.randomUUID()}@people.noveltybuckets.invalid`;
+const placeholderEmail = () => `person-${crypto.randomUUID()}@people.bucketier.invalid`;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });

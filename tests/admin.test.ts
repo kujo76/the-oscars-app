@@ -15,7 +15,7 @@ before(async () => {
   admin = await createUser(db, 'Admin');
   real = await createUser(db, 'Celeste');
   // What the Edge Function does for "Add a person": an auth user, then mark who added them.
-  added = await createUser(db, 'Celeste S.', 'person-1@people.noveltybuckets.invalid');
+  added = await createUser(db, 'Celeste S.', 'person-1@people.bucketier.invalid');
   await db.query(`update profiles set is_app_admin = true where id = $1`, [admin]);
   await db.query(`update profiles set added_by = $1, email = null where id = $2`, [admin, added]);
   group = (await asUser(db, admin, (tx) => one<{ id: string }>(tx, `insert into groups (name, description, owner_id) values ('Crew', 'x', $1) returning id`, [admin]))).id;

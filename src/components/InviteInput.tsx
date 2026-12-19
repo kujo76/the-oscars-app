@@ -114,7 +114,7 @@ export function InviteResults({ results, groupName }: { results: InviteResult[];
             variant="secondary"
             title={copied === r.id ? 'Copied!' : r.phone ? 'Text link' : 'Share link'}
             onPress={async () => {
-              const message = `Join my Novelty Buckets group "${groupName}":`;
+              const message = `Join my Bucketier group "${groupName}":`;
               // Phone invites open the user's own Messages app pre-filled (no SMS service needed).
               if (r.phone) {
                 const body = encodeURIComponent(`${message} ${r.link}`);

@@ -1,6 +1,6 @@
 {
-  "short_name": "Novelty Buckets",
-  "name": "Novelty Buckets",
+  "short_name": "Bucketier",
+  "name": "Bucketier",
   "description": "Log the movies you watch with your group and compete in contests.",
   "icons": [
     { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192" },

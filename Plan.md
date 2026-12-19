@@ -1,8 +1,8 @@
-# Novelty Buckets — Plan
+# Bucketier — Plan
 
 ## Vision
 
-Novelty Buckets is a **collection of bucket lists**, any of which can be **gamified with contests**.
+Bucketier is a **collection of bucket lists**, any of which can be **gamified with contests**.
 
 - A **bucket** is a list of things you want to do: films to see before you die, restaurants to
   try this year, national parks, concerts, experiences. You fill a bucket by checking items off.
@@ -86,7 +86,7 @@ Guiding principles:
 - Tests that reproduce the 2024 spreadsheet's scoring, plus row-level security tests
 
 Remaining before the 2027 contest: TMDB attribution notice; deploy (hosted Supabase project and
-static hosting on noveltybuckets.com); Google OAuth credentials; Resend domain for invite email.
+static hosting on bucketier.com); Google OAuth credentials; Resend domain for invite email.
 
 ## Phase 2 — Buckets (in progress)
 

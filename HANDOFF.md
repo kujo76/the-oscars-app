@@ -27,7 +27,7 @@ Where things stand after Phase 2 steps 1–2 (buckets) and the themes/drops rede
 - **App admins** (`profiles.is_app_admin`; badger@noveltybuckets.com locally) get a **People**
   button on Home → `/admin`:
   - **Add a person** (name, optional email): a real auth user created by the new `admin` Edge
-    Function, with a placeholder `…@people.noveltybuckets.invalid` address until an email is
+    Function, with a placeholder `…@people.bucketier.invalid` address until an email is
     linked (`profiles.email` stays null; `profiles.added_by` marks them).
   - Person page (`/admin/[userId]`): rename, **Groups** (tap to add/remove; owners can't be
     removed), **View the app as …**, **Email** (link/change; if the address already has an
@@ -175,5 +175,5 @@ Where things stand after Phase 2 steps 1–2 (buckets) and the themes/drops rede
 7. **Retire static groups** in favour of Crew + bucket sharing
 8. **More popular buckets**: AFI 100 (2007)
 
-Before the 2027 contest: TMDB attribution notice, hosted Supabase + noveltybuckets.com deploy,
+Before the 2027 contest: TMDB attribution notice, hosted Supabase + bucketier.com deploy,
 Google OAuth credentials, Resend sending domain.

@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'data' / 'suggested' / 'best-picture-winners.json'
-UA = 'NoveltyBuckets/0.1 (dataset build script)'
+UA = 'Bucketier/0.1 (dataset build script)'
 
 QUERY = """
 SELECT ?film ?tmdb ?ceremonyLabel WHERE {

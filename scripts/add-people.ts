@@ -79,7 +79,7 @@ for (const { name, email } of entries) {
 
   if (!person) {
     const { data, error: createError } = await db.auth.admin.createUser({
-      email: email ?? `person-${randomUUID()}@people.noveltybuckets.invalid`,
+      email: email ?? `person-${randomUUID()}@people.bucketier.invalid`,
       email_confirm: true,
       user_metadata: { full_name: name },
     });

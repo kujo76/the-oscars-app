@@ -1,4 +1,4 @@
-# Novelty Buckets
+# Bucketier
 
 A collection of bucket lists that can be gamified with contests. Make a list of films to see (or
 anything else), check things off, and share lists with friends; a group can turn a list into a
@@ -61,7 +61,7 @@ private/                Git-ignored source spreadsheets, personal data, and loca
 npx supabase login
 npx supabase link --project-ref <project-ref>
 npx supabase db push                     # applies supabase/migrations
-npx supabase secrets set TMDB_READ_TOKEN=... RESEND_API_KEY=... INVITE_FROM_EMAIL="Novelty Buckets <invites@yourdomain.com>"
+npx supabase secrets set TMDB_READ_TOKEN=... RESEND_API_KEY=... INVITE_FROM_EMAIL="Bucketier <invites@yourdomain.com>"
 npx supabase functions deploy tmdb-search
 npx supabase functions deploy send-invites
 npx supabase functions deploy admin

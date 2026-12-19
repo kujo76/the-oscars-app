@@ -31,7 +31,7 @@ export default function Login() {
   return (
     <Screen>
       <View style={{ gap: 12, marginTop: 64 }}>
-        <Title>🎬 Novelty Buckets</Title>
+        <Title>🎬 Bucketier</Title>
         <Body muted>Track the movies you watch with your group, and compete in contests like the Oscar challenge.</Body>
       </View>
       <Button title="Continue with Google" onPress={() => run(() => signInWithGoogle(next))} loading={busy && !showEmail} />

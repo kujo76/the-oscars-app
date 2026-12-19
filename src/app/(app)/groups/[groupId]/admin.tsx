@@ -73,7 +73,7 @@ export default function GroupAdmin() {
           variant="secondary"
           title={copied ? 'Copied!' : 'Share join link'}
           onPress={async () => {
-            const how = await shareLink(joinLink(group.data.join_code), `Join my Novelty Buckets group "${group.data.name}":`);
+            const how = await shareLink(joinLink(group.data.join_code), `Join my Bucketier group "${group.data.name}":`);
             setCopied(how === 'copied');
           }}
         />
